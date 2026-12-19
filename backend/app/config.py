@@ -1,3 +1,5 @@
+import os
+import shutil
 from pathlib import Path
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -5,8 +7,17 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-DATA_DIR = BACKEND_DIR / "data"
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+_BUNDLED_DATA_DIR = BACKEND_DIR / "data"
+if os.environ.get("VERCEL"):
+    DATA_DIR = Path("/tmp/aftershock_data")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    _bundled_db = _BUNDLED_DATA_DIR / "aftershock.db"
+    _tmp_db = DATA_DIR / "aftershock.db"
+    if _bundled_db.exists() and not _tmp_db.exists():
+        shutil.copy2(_bundled_db, _tmp_db)
+else:
+    DATA_DIR = _BUNDLED_DATA_DIR
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class Settings(BaseSettings):

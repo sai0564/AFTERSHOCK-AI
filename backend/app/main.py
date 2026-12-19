@@ -46,6 +46,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AFTERSHOCK AI Backend", version="0.1.0", lifespan=lifespan)
 
+
+@app.get("/healthz")
+async def healthz():
+    return {"status": "ok"}
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin, "http://127.0.0.1:3000", "http://localhost:3000"],
