@@ -50,7 +50,11 @@ interface Props {
   onChangeSpeechRate: (rate: number) => void;
   onChangeVoice: (uri: string) => void;
   onSendMessage: (message: string, mode: "text" | "voice") => Promise<void>;
-  onUploadEvidence: (file: File, note: string, sourceType: "log" | "screenshot" | "camera") => Promise<void>;
+  onUploadEvidence: (
+    file: File,
+    note: string,
+    sourceType: "log" | "screenshot" | "camera",
+  ) => Promise<void>;
 }
 
 export function MultimodalComposer({
@@ -91,6 +95,7 @@ export function MultimodalComposer({
   // File upload input ref
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     const win = window as unknown as {
@@ -149,7 +154,9 @@ export function MultimodalComposer({
     };
     const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!Ctor) {
-      setVoiceError("Web Speech Recognition is unavailable in this browser. Type your command or upload logs.");
+      setVoiceError(
+        "Web Speech Recognition is unavailable in this browser. Type your command or upload logs.",
+      );
       return;
     }
 
@@ -223,6 +230,7 @@ export function MultimodalComposer({
 
   const openCameraModal = async () => {
     setCameraError(null);
+    setUploadError(null);
     setCapturedDataUrl(null);
     setCameraNote("");
     setCameraOpen(true);
@@ -232,7 +240,9 @@ export function MultimodalComposer({
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+      });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -269,12 +279,15 @@ export function MultimodalComposer({
   const submitCapturedPhoto = async () => {
     if (!capturedDataUrl) return;
     setUploading(true);
+    setCameraError(null);
     try {
       const res = await fetch(capturedDataUrl);
       const blob = await res.blob();
       const file = new File([blob], `camera-capture-${Date.now()}.png`, { type: "image/png" });
       await onUploadEvidence(file, cameraNote || "Camera capture of operational evidence", "camera");
       closeCameraModal();
+    } catch (err) {
+      setCameraError(err instanceof Error ? err.message : "Failed to upload captured evidence");
     } finally {
       setUploading(false);
     }
@@ -286,43 +299,51 @@ export function MultimodalComposer({
     if (!file) return;
     const isImage = file.type.startsWith("image/") || /\.(png|jpe?g)$/i.test(file.name);
     setUploading(true);
+    setUploadError(null);
     try {
       await onUploadEvidence(
         file,
         isImage ? `Uploaded screenshot: ${file.name}` : `Uploaded log/telemetry file: ${file.name}`,
         isImage ? "screenshot" : "log",
       );
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Evidence upload failed");
     } finally {
       setUploading(false);
     }
   };
 
   return (
-    <div className="space-y-2.5 border-t border-slate-800 bg-[#080f1d] p-3">
+    <div className="space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
       {/* TTS Controls Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onToggleVoiceMode}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+            title="Toggle automatic spoken summaries"
+            className={`inline-flex h-6 items-center gap-1.5 rounded-[4px] border px-2 font-medium transition-colors ${
               voiceModeEnabled
-                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
-                : "border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-600"
+                ? "border-[var(--status-ok-border)] bg-[var(--status-ok-soft)] text-[#6fd9aa]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
             }`}
           >
-            {voiceModeEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-            Voice Summaries: {voiceModeEnabled ? "ON" : "OFF"}
+            {voiceModeEnabled ? (
+              <Volume2 className="h-3 w-3" />
+            ) : (
+              <VolumeX className="h-3 w-3" />
+            )}
+            Voice {voiceModeEnabled ? "ON" : "OFF"}
           </button>
 
           {isSpeaking && (
             <button
               type="button"
               onClick={onStopSpeaking}
-              className="inline-flex items-center gap-1 rounded-md border border-rose-500/50 bg-rose-500/15 px-2.5 py-1 text-xs font-medium text-rose-200 hover:bg-rose-500/25"
+              className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-[var(--status-crit-border)] bg-[var(--status-crit-soft)] px-2 font-medium text-[#f59c9f]"
             >
-              <Square className="h-3 w-3 fill-current" />
-              Stop Speaking
+              <Square className="h-2.5 w-2.5 fill-current" />
+              Stop
             </button>
           )}
         </div>
@@ -333,16 +354,16 @@ export function MultimodalComposer({
               aria-label="TTS voice"
               value={selectedVoiceURI}
               onChange={(e) => onChangeVoice(e.target.value)}
-              className="max-w-36 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-300"
+              className="h-6 max-w-32 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-1.5 text-[10px] text-[var(--text-secondary)]"
             >
               {voices.slice(0, 12).map((v) => (
                 <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name.slice(0, 24)}
+                  {v.name.slice(0, 22)}
                 </option>
               ))}
             </select>
           )}
-          <label className="flex items-center gap-1 text-[11px]">
+          <label className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums">
             <span>{speechRate.toFixed(1)}x</span>
             <input
               type="range"
@@ -351,7 +372,7 @@ export function MultimodalComposer({
               step="0.1"
               value={speechRate}
               onChange={(e) => onChangeSpeechRate(parseFloat(e.target.value))}
-              className="w-16 accent-emerald-500"
+              className="w-14 accent-[#d97724]"
               aria-label="Speech speed"
             />
           </label>
@@ -360,47 +381,47 @@ export function MultimodalComposer({
 
       {/* Live Voice Recording Indicator */}
       {listening && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2">
-          <div className="flex items-center gap-2.5">
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-500" />
-            <div className="flex h-4 items-center gap-0.5" aria-hidden="true">
+        <div className="flex items-center justify-between gap-3 rounded-[5px] border border-[var(--status-crit-border)] bg-[var(--status-crit-soft)] px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#e5484d]" />
+            <div className="flex h-3.5 items-center gap-0.5" aria-hidden="true">
               {[0, 1, 2, 3, 4].map((i) => (
                 <span
                   key={i}
                   style={{ animationDelay: `${i * 0.12}s` }}
-                  className="voice-bar h-3.5 w-1 rounded-full bg-emerald-400"
+                  className="voice-bar h-3 w-0.5 rounded-full bg-[#d97724]"
                 />
               ))}
             </div>
-            <span className="text-xs text-slate-200">
-              {liveTranscript || "Listening... speak your incident command"}
+            <span className="truncate text-xs text-[#e8ecf1]">
+              {liveTranscript || "Listening... speak command"}
             </span>
           </div>
           <button
             type="button"
             onClick={stopAndSubmitVoice}
-            className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-500"
+            className="shrink-0 rounded-[4px] bg-[#e5484d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#ef5d62]"
           >
-            Stop &amp; Send
+            Send
           </button>
         </div>
       )}
 
-      {voiceError && (
-        <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200">
-          {voiceError}
+      {(voiceError || uploadError) && (
+        <div className="rounded-[4px] border border-[var(--status-warn-border)] bg-[var(--status-warn-soft)] px-2.5 py-1.5 text-[11px] text-[#f3c75d]">
+          {voiceError || uploadError}
         </div>
       )}
 
       {/* Composer Row */}
-      <form onSubmit={handleSubmitText} className="flex items-center gap-2">
+      <form onSubmit={handleSubmitText} className="flex items-center gap-1.5">
         <input
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={disabled || sending}
-          placeholder="Ask AFTERSHOCK (e.g. 'Why is the DB slow?' or 'Show failed fixes')..."
-          className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+          placeholder="Ask about facts, dependencies, memory, or recovery..."
+          className="h-8 min-w-0 flex-1 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-3 text-xs text-[#e8ecf1] placeholder-[var(--text-muted)] focus:border-[var(--accent-amber)] focus:outline-none"
         />
 
         <input
@@ -415,11 +436,11 @@ export function MultimodalComposer({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled || uploading}
-          title="Upload log, CSV, or screenshot (PNG/JPG/TXT/LOG/CSV)"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800 disabled:opacity-50"
+          title="Attach log, CSV, or screenshot (PNG/JPG/TXT/LOG/CSV)"
+          aria-label="Attach evidence file"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1] disabled:opacity-50"
         >
-          <Paperclip className="h-4 w-4 text-teal-400" />
-          <span className="hidden sm:inline">{uploading ? "Uploading..." : "File"}</span>
+          <Paperclip className="h-3.5 w-3.5" />
         </button>
 
         <button
@@ -427,34 +448,35 @@ export function MultimodalComposer({
           onClick={openCameraModal}
           disabled={disabled || uploading}
           title="Capture visual evidence via camera"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800 disabled:opacity-50"
+          aria-label="Capture camera evidence"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1] disabled:opacity-50"
         >
-          <Camera className="h-4 w-4 text-emerald-400" />
-          <span className="hidden sm:inline">Camera</span>
+          <Camera className="h-3.5 w-3.5" />
         </button>
 
         <button
           type="button"
           onClick={listening ? stopAndSubmitVoice : startVoiceInput}
           disabled={disabled || sending}
-          title={speechSupported ? "Talk to AFTERSHOCK" : "Speech recognition unavailable in this browser"}
-          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-xs font-medium transition disabled:opacity-50 ${
+          title={speechSupported ? "Voice input" : "Speech recognition unavailable in this browser"}
+          aria-label={listening ? "Stop voice input" : "Start voice input"}
+          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border transition-colors disabled:opacity-50 ${
             listening
-              ? "border-rose-500 bg-rose-600 text-white"
-              : "border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800"
+              ? "border-[#e5484d] bg-[#e5484d] text-white"
+              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1]"
           }`}
         >
-          {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-emerald-400" />}
-          <span className="hidden sm:inline">{listening ? "Stop" : "Mic"}</span>
+          {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
         </button>
 
         <button
           type="submit"
           disabled={disabled || sending || !text.trim()}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+          title="Send message"
+          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#d97724] px-3 text-xs font-semibold text-[#0d0f12] hover:bg-[#e58530] disabled:opacity-45"
         >
           <Send className="h-3.5 w-3.5" />
-          <span>{sending ? "..." : "Send"}</span>
+          <span className="hidden sm:inline">{sending ? "..." : "Send"}</span>
         </button>
       </form>
 
@@ -463,37 +485,36 @@ export function MultimodalComposer({
         ref={cameraDialogRef}
         aria-labelledby="camera-dialog-title"
         onClose={closeCameraModal}
-        className="m-auto w-full max-w-xl rounded-xl border border-slate-700 bg-[#0b1322] p-0 text-slate-100 shadow-2xl"
+        className="m-auto w-full max-w-xl rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-0 text-[var(--text-primary)] shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-          <h1 id="camera-dialog-title" className="text-sm font-semibold">
-            Visual Incident Evidence — Camera Capture
-          </h1>
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+          <h2 id="camera-dialog-title" className="text-sm font-semibold">
+            Visual Evidence — Camera Capture
+          </h2>
           <button
             type="button"
             onClick={closeCameraModal}
             aria-label="Cancel camera"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            className="rounded-[4px] p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[#e8ecf1]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-3 p-5">
-          <p className="text-xs text-slate-400">
-            Capture a server screen, dashboard, or hardware alert. Visual evidence supports investigation — it never
-            authorizes recovery on its own.
+          <p className="text-xs text-[var(--text-secondary)]">
+            Capture a server screen, dashboard, or alert panel. Visual evidence supports investigation only and never triggers recovery.
           </p>
 
           {cameraError ? (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
+            <div className="rounded-[5px] border border-[var(--status-warn-border)] bg-[var(--status-warn-soft)] p-3 text-xs text-[#f3c75d]">
               {cameraError}
             </div>
           ) : capturedDataUrl ? (
             <img
               src={capturedDataUrl}
               alt="Captured visual evidence preview"
-              className="max-h-72 w-full rounded-lg border border-slate-700 object-contain bg-black"
+              className="max-h-72 w-full rounded-[5px] border border-[var(--border-strong)] bg-black object-contain"
             />
           ) : (
             <video
@@ -501,7 +522,7 @@ export function MultimodalComposer({
               autoPlay
               playsInline
               muted
-              className="max-h-72 w-full rounded-lg border border-slate-700 bg-black object-contain"
+              className="max-h-72 w-full rounded-[5px] border border-[var(--border-strong)] bg-black object-contain"
             />
           )}
 
@@ -512,8 +533,8 @@ export function MultimodalComposer({
               type="text"
               value={cameraNote}
               onChange={(e) => setCameraNote(e.target.value)}
-              placeholder="Optional note (e.g. 'Postgres Grafana connection pool graph')"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100"
+              placeholder="Optional note (e.g. Postgres Grafana pool graph)"
+              className="w-full rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-3 py-2 text-xs text-[#e8ecf1]"
             />
           )}
 
@@ -521,7 +542,7 @@ export function MultimodalComposer({
             <button
               type="button"
               onClick={closeCameraModal}
-              className="rounded-lg border border-slate-700 px-3.5 py-2 text-xs text-slate-300 hover:bg-slate-800"
+              className="rounded-[5px] border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1]"
             >
               Cancel
             </button>
@@ -529,7 +550,7 @@ export function MultimodalComposer({
               <button
                 type="button"
                 onClick={capturePhoto}
-                className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-500"
+                className="rounded-[5px] bg-[#d97724] px-3.5 py-1.5 text-xs font-semibold text-[#0d0f12] hover:bg-[#e58530]"
               >
                 Capture Photo
               </button>
@@ -539,7 +560,7 @@ export function MultimodalComposer({
                 <button
                   type="button"
                   onClick={openCameraModal}
-                  className="rounded-lg border border-slate-700 px-3.5 py-2 text-xs text-slate-200 hover:bg-slate-800"
+                  className="rounded-[5px] border border-[var(--border-strong)] px-3 py-1.5 text-xs text-[#e8ecf1] hover:bg-[var(--bg-hover)]"
                 >
                   Retake
                 </button>
@@ -547,9 +568,9 @@ export function MultimodalComposer({
                   type="button"
                   disabled={uploading}
                   onClick={submitCapturedPhoto}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                  className="rounded-[5px] bg-[#2eb67d] px-3.5 py-1.5 text-xs font-semibold text-[#0d0f12] hover:bg-[#38c78c] disabled:opacity-50"
                 >
-                  {uploading ? "Analyzing..." : "Submit Evidence to Agents"}
+                  {uploading ? "Analyzing..." : "Submit Evidence"}
                 </button>
               </>
             )}

@@ -14,14 +14,16 @@ export default function ActivityPage() {
     incidents,
     activeIncident,
     activeIncidentId,
+    errorBanner,
     setActiveIncidentId,
     refreshAll,
   } = useWorkspaceData();
 
   return (
-    <div className="cyber-grid-bg min-h-screen bg-[#040711] text-slate-100">
+    <div className="console-canvas min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <AppHeader
         status={status}
+        errorBanner={errorBanner}
         onRefresh={() => refreshAll()}
         onSaveSettings={async (p) => {
           await api.updateSettings(p);
@@ -31,14 +33,14 @@ export default function ActivityPage() {
         }}
       />
 
-      <main className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <main className="mx-auto max-w-[1480px] space-y-6 px-4 py-5 sm:px-5">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
           <div>
-            <h1 className="text-xl font-bold text-slate-100">
-              Orchestrator Activity &amp; Live Dependency Topology
+            <h1 className="text-lg font-semibold text-[#e8ecf1]">
+              Orchestrator Activity &amp; Topology
             </h1>
-            <p className="text-xs text-slate-400">
-              Real-time execution state across all 7 internal agents coordinated by the Incident Commander Orchestrator.
+            <p className="text-xs text-[var(--text-muted)]">
+              Live execution status across the 7-agent pipeline and simulated service dependency map.
             </p>
           </div>
           {incidents.length > 0 && (
@@ -46,47 +48,73 @@ export default function ActivityPage() {
               aria-label="Select incident for activity view"
               value={activeIncidentId || ""}
               onChange={(e) => setActiveIncidentId(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-[#090f1e] px-3 py-1.5 font-mono text-xs text-slate-200"
+              className="h-7 max-w-[300px] rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2 font-mono text-[11px] text-[#e8ecf1]"
             >
               {incidents.map((inc) => (
                 <option key={inc.id} value={inc.id}>
-                  {inc.id} · {inc.title.slice(0, 44)}
+                  {inc.id} · {inc.title.slice(0, 40)}
                 </option>
               ))}
             </select>
           )}
         </div>
 
-        {/* All 7 Internal Agents */}
-        <section className="rounded-2xl border border-slate-800 bg-[#090f1e]/90 p-5 space-y-3">
+        {/* 7-Agent Horizontal Pipeline Strip */}
+        <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-300">
-              <Cpu className="h-4 w-4" />
-              7 Internal Agents (Orchestrator State)
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#e8ecf1]">
+              <Cpu className="h-3.5 w-3.5 text-[#d97724]" />
+              <span>7-Agent Execution Pipeline</span>
             </div>
-            <Link href="/agents/investigator" className="text-xs text-cyan-300 hover:underline">
+            <Link
+              href="/agents/investigator"
+              className="font-mono text-[11px] text-[var(--text-secondary)] hover:text-[#e8ecf1]"
+            >
               Open Investigator →
             </Link>
           </div>
 
           {!activeIncident ? (
-            <p className="text-xs text-slate-400">No incident active yet. Trigger a scenario on Agent Hub or Incidents.</p>
+            <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-6 text-xs text-[var(--text-muted)]">
+              No active incident yet. Trigger a scenario from Command or Incidents.
+            </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-              {activeIncident.agent_steps.map((step) => (
-                <div key={step.agent_id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs space-y-1.5">
-                  <div className="font-semibold text-slate-100 line-clamp-1">{step.agent_name}</div>
-                  <div className="flex flex-wrap gap-1">
-                    <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
-                      {step.status === "pending" ? "pending" : step.execution_mode}
-                    </span>
-                    <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                      {step.status}
-                    </span>
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+              {activeIncident.agent_steps.map((step, idx) => {
+                const statusColor =
+                  step.status === "completed"
+                    ? "bg-[#2eb67d]"
+                    : step.status === "running"
+                      ? "bg-[#4a9eff]"
+                      : step.status === "failed"
+                        ? "bg-[#e5484d]"
+                        : "bg-[#697282]";
+                return (
+                  <div
+                    key={step.agent_id}
+                    className="flex flex-col justify-between bg-[var(--bg-surface)] p-3 text-xs"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1 font-mono text-[10px] text-[var(--text-muted)]">
+                        <span>0{idx + 1}</span>
+                        <span className="inline-flex items-center gap-1 uppercase">
+                          <span className={`h-1.5 w-1.5 rounded-full ${statusColor}`} />
+                          {step.status}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 text-xs font-semibold text-[#e8ecf1] line-clamp-1">
+                        {step.agent_name}
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-[var(--text-secondary)] line-clamp-3">
+                        {step.summary || step.role}
+                      </p>
+                    </div>
+                    <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                      {step.status === "pending" ? "awaiting" : step.execution_mode}
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-300 line-clamp-3">{step.summary || step.role}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

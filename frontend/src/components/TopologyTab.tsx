@@ -13,65 +13,107 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { ArrowRight } from "lucide-react";
 import type { ServiceNode, SimulationState } from "@/lib/types";
 
 const POSITIONS: Record<string, { x: number; y: number }> = {
-  "web-frontend": { x: 40, y: 150 },
-  "api-gateway": { x: 320, y: 150 },
-  "auth-service": { x: 610, y: 40 },
-  "postgres-primary": { x: 610, y: 260 },
-  "redis-cache": { x: 900, y: 40 },
+  "web-frontend": { x: 24, y: 140 },
+  "api-gateway": { x: 290, y: 140 },
+  "auth-service": { x: 560, y: 30 },
+  "postgres-primary": { x: 560, y: 245 },
+  "redis-cache": { x: 830, y: 30 },
 };
+
+function statusAccent(status: ServiceNode["status"]) {
+  if (status === "outage") {
+    return {
+      border: "border-[#e5484d]/75",
+      dot: "bg-[#e5484d]",
+      text: "text-[#f59c9f]",
+      stripe: "#e5484d",
+    };
+  }
+  if (status === "degraded") {
+    return {
+      border: "border-[#e5a00d]/75",
+      dot: "bg-[#e5a00d]",
+      text: "text-[#f3c75d]",
+      stripe: "#e5a00d",
+    };
+  }
+  return {
+    border: "border-[var(--border-strong)]",
+    dot: "bg-[#2eb67d]",
+    text: "text-[#6fd9aa]",
+    stripe: "#2eb67d",
+  };
+}
 
 function ServiceFlowNode({ data }: NodeProps) {
   const svc = data.service as ServiceNode;
-  const ring =
-    svc.status === "outage"
-      ? "border-rose-500/80 bg-rose-950/40"
-      : svc.status === "degraded"
-        ? "border-amber-500/80 bg-amber-950/30"
-        : "border-emerald-500/50 bg-[#0d182b]";
-
-  const badge =
-    svc.status === "outage"
-      ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-      : svc.status === "degraded"
-        ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-        : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+  const accent = statusAccent(svc.status);
 
   return (
-    <div className={`w-60 rounded-xl border p-3.5 text-slate-100 shadow-lg ${ring}`}>
-      <Handle type="target" position={Position.Left} className="!bg-slate-400" />
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">{svc.kind}</div>
-          <div className="text-sm font-semibold">{svc.name}</div>
-          <div className="font-mono text-[11px] text-slate-400">{svc.id} · {svc.version}</div>
+    <div
+      className={`w-56 overflow-hidden rounded-[6px] border bg-[var(--bg-surface)] text-[var(--text-primary)] ${accent.border}`}
+      style={{ borderTop: `2px solid ${accent.stripe}` }}
+    >
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!h-2 !w-2 !border-[var(--border-strong)] !bg-[#697282]"
+      />
+      <div className="p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+              {svc.kind}
+            </div>
+            <div className="truncate text-xs font-semibold text-[#e8ecf1]">{svc.name}</div>
+            <div className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+              {svc.id} · {svc.version}
+            </div>
+          </div>
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-medium uppercase ${accent.text}`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${accent.dot}`} />
+            {svc.status}
+          </span>
         </div>
-        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${badge}`}>
-          {svc.status}
-        </span>
-      </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-lg bg-slate-950/60 p-2 text-[11px]">
-        <div>
-          <div className="text-slate-500">Latency</div>
-          <div className="font-mono font-medium">{svc.latency_ms.toFixed(0)}ms</div>
-        </div>
-        <div>
-          <div className="text-slate-500">Err %</div>
-          <div className="font-mono font-medium">{svc.error_rate.toFixed(1)}%</div>
-        </div>
-        <div>
-          <div className="text-slate-500">{svc.kind === "database" ? "Conn" : "CPU"}</div>
-          <div className="font-mono font-medium">
-            {svc.kind === "database" ? `${svc.db_connections}/${svc.db_max_connections}` : `${svc.cpu_pct.toFixed(0)}%`}
+        <div className="mt-2.5 grid grid-cols-3 divide-x divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] pt-2 font-mono text-[10px] tabular-nums">
+          <div className="pr-2">
+            <div className="text-[var(--text-muted)]">LAT</div>
+            <div className="text-[#e8ecf1]">{svc.latency_ms.toFixed(0)}ms</div>
+          </div>
+          <div className="px-2">
+            <div className="text-[var(--text-muted)]">ERR</div>
+            <div className="text-[#e8ecf1]">{svc.error_rate.toFixed(1)}%</div>
+          </div>
+          <div className="pl-2">
+            <div className="text-[var(--text-muted)]">
+              {svc.kind === "database" ? "CONN" : "CPU"}
+            </div>
+            <div className="text-[#e8ecf1]">
+              {svc.kind === "database"
+                ? `${svc.db_connections}/${svc.db_max_connections}`
+                : `${svc.cpu_pct.toFixed(0)}%`}
+            </div>
           </div>
         </div>
-      </div>
 
-      {svc.notes && <div className="mt-2 text-[11px] text-slate-300 line-clamp-2">{svc.notes}</div>}
-      <Handle type="source" position={Position.Right} className="!bg-slate-400" />
+        {svc.notes && (
+          <div className="mt-2 border-t border-[var(--border-subtle)] pt-1.5 text-[10px] leading-snug text-[var(--text-secondary)] line-clamp-2">
+            {svc.notes}
+          </div>
+        )}
+      </div>
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!h-2 !w-2 !border-[var(--border-strong)] !bg-[#697282]"
+      />
     </div>
   );
 }
@@ -86,7 +128,7 @@ export function TopologyTab({ simulation }: { simulation: SimulationState | null
     const flowNodes: Node[] = simulation.services.map((svc) => ({
       id: svc.id,
       type: "serviceNode",
-      position: POSITIONS[svc.id] || { x: 100, y: 100 },
+      position: POSITIONS[svc.id] || { x: 80, y: 80 },
       data: { service: svc },
     }));
 
@@ -94,6 +136,7 @@ export function TopologyTab({ simulation }: { simulation: SimulationState | null
       const targetUnhealthy = svcMap.get(e.target)?.status !== "healthy";
       const sourceUnhealthy = svcMap.get(e.source)?.status !== "healthy";
       const impacted = targetUnhealthy || sourceUnhealthy;
+      const stroke = targetUnhealthy ? "#e5484d" : impacted ? "#e5a00d" : "#4b5563";
       return {
         id: e.id,
         source: e.source,
@@ -101,14 +144,18 @@ export function TopologyTab({ simulation }: { simulation: SimulationState | null
         label: e.relation,
         animated: impacted,
         style: {
-          stroke: targetUnhealthy ? "#f43f5e" : impacted ? "#f59e0b" : "#10b981",
-          strokeWidth: impacted ? 2.4 : 1.6,
+          stroke,
+          strokeWidth: impacted ? 2 : 1.4,
         },
-        labelStyle: { fill: "#94a3b8", fontSize: 11 },
-        labelBgStyle: { fill: "#0b1322", fillOpacity: 0.9 },
+        labelStyle: {
+          fill: "#9ba3b0",
+          fontSize: 10,
+          fontFamily: "var(--font-jetbrains-mono), monospace",
+        },
+        labelBgStyle: { fill: "#0d0f12", fillOpacity: 0.95 },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: targetUnhealthy ? "#f43f5e" : impacted ? "#f59e0b" : "#10b981",
+          color: stroke,
         },
       };
     });
@@ -117,32 +164,91 @@ export function TopologyTab({ simulation }: { simulation: SimulationState | null
   }, [simulation]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">Dependency Intelligence Map</h2>
-          <p className="text-xs text-slate-400">
-            Live service dependency topology reflecting controlled infrastructure simulation state and cascading failures.
+          <h2 className="text-sm font-semibold text-[#e8ecf1]">Dependency Topology</h2>
+          <p className="text-xs text-[var(--text-muted)]">
+            Live service dependency map derived from controlled simulator telemetry.
           </p>
         </div>
-        <div className="flex items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-emerald-300">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Healthy
+        <div className="flex items-center gap-4 font-mono text-[10px] text-[var(--text-secondary)]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#2eb67d]" /> Healthy
           </span>
-          <span className="inline-flex items-center gap-1.5 text-amber-300">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Degraded
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#e5a00d]" /> Degraded
           </span>
-          <span className="inline-flex items-center gap-1.5 text-rose-300">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Outage
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#e5484d]" /> Outage
           </span>
         </div>
       </div>
 
-      <div className="h-[520px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#070d19]">
-        <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView proOptions={{ hideAttribution: true }}>
-          <Background color="#1e293b" gap={20} />
+      {/* Desktop / Tablet Interactive React Flow Canvas */}
+      <div className="hidden h-[460px] w-full overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] sm:block">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          fitView
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background color="#242933" gap={24} size={1} />
           <Controls />
         </ReactFlow>
+      </div>
+
+      {/* Mobile Alternative: Dense Dependency List */}
+      <div className="space-y-3 sm:hidden">
+        {!simulation || simulation.services.length === 0 ? (
+          <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs text-[var(--text-muted)]">
+            No simulator topology data available.
+          </div>
+        ) : (
+          <>
+            <div className="divide-y divide-[var(--border-subtle)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              {simulation.services.map((svc) => {
+                const accent = statusAccent(svc.status);
+                return (
+                  <div key={svc.id} className="p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-medium text-[#e8ecf1]">{svc.id}</span>
+                      <span className={`inline-flex items-center gap-1 font-mono text-[10px] uppercase ${accent.text}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${accent.dot}`} />
+                        {svc.status}
+                      </span>
+                    </div>
+                    <div className="mt-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                      {svc.latency_ms.toFixed(0)}ms · err {svc.error_rate.toFixed(1)}% ·{" "}
+                      {svc.kind === "database"
+                        ? `${svc.db_connections}/${svc.db_max_connections} conn`
+                        : `CPU ${svc.cpu_pct.toFixed(0)}%`}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {simulation.edges.length > 0 && (
+              <div className="divide-y divide-[var(--border-subtle)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-inset)]">
+                {simulation.edges.map((e) => (
+                  <div
+                    key={e.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 font-mono text-[11px] text-[var(--text-secondary)]"
+                  >
+                    <span className="truncate">{e.source}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-[var(--text-muted)]">
+                      {e.relation}
+                      <ArrowRight className="h-3 w-3" />
+                    </span>
+                    <span className="truncate">{e.target}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

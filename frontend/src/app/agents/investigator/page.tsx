@@ -6,7 +6,6 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
-  Cpu,
   FileSearch,
   HelpCircle,
   Network,
@@ -31,12 +30,14 @@ export default function InvestigatorWorkspacePage() {
     incidents,
     activeIncident,
     activeIncidentId,
+    errorBanner,
     setActiveIncidentId,
     refreshAll,
   } = useWorkspaceData();
 
   const [subTab, setSubTab] = useState<"evidence" | "topology" | "timeline">("evidence");
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [showIntakeForm, setShowIntakeForm] = useState(false);
   const [title, setTitle] = useState("");
   const [severity, setSeverity] = useState("high");
@@ -46,9 +47,12 @@ export default function InvestigatorWorkspacePage() {
 
   const handleSimulate = async (key: string) => {
     setBusy(true);
+    setActionError(null);
     try {
       const inc = await api.simulateScenario(key);
       await refreshAll(inc.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to run simulation");
     } finally {
       setBusy(false);
     }
@@ -58,6 +62,7 @@ export default function InvestigatorWorkspacePage() {
     e.preventDefault();
     if (!title.trim() || !description.trim()) return;
     setBusy(true);
+    setActionError(null);
     try {
       const inc = await api.createIncident({
         title: title.trim(),
@@ -72,6 +77,8 @@ export default function InvestigatorWorkspacePage() {
       setLogs("");
       setShowIntakeForm(false);
       await refreshAll(inc.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to create incident");
     } finally {
       setBusy(false);
     }
@@ -97,12 +104,15 @@ export default function InvestigatorWorkspacePage() {
     if (!file || !activeIncident) return;
     const isImg = file.type.startsWith("image/") || /\.(png|jpe?g)$/i.test(file.name);
     setBusy(true);
+    setActionError(null);
     try {
       await handleUploadEvidence(
         file,
         `Uploaded via Investigator Explorer: ${file.name}`,
         isImg ? "screenshot" : "log",
       );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to upload evidence");
     } finally {
       setBusy(false);
     }
@@ -123,8 +133,8 @@ export default function InvestigatorWorkspacePage() {
   );
 
   const statusText = activeIncident
-    ? `Analyzing ${activeIncident.id} (${activeIncident.status.replace("_", " ")})`
-    : "Standby · Ready for Incident Intake";
+    ? `${activeIncident.id} · ${activeIncident.status.replace("_", " ")}`
+    : "Standby";
 
   return (
     <AgentWorkspaceShell
@@ -134,6 +144,7 @@ export default function InvestigatorWorkspacePage() {
       incidents={incidents}
       activeIncidentId={activeIncidentId}
       operationalStatusText={statusText}
+      errorBanner={errorBanner || actionError}
       onSelectIncident={(id) => setActiveIncidentId(id)}
       onRefresh={() => refreshAll()}
       onSaveSettings={async (p) => {
@@ -145,21 +156,15 @@ export default function InvestigatorWorkspacePage() {
       onTriggerDemo={() => handleSimulate("db_pool_exhaustion")}
       onUploadEvidence={activeIncident ? handleUploadEvidence : undefined}
     >
-      {/* Incident Intake & Quick Simulation Bar */}
-      <section className="rounded-2xl border border-blue-500/25 bg-[#090f1e]/90 p-4 space-y-3">
+      {/* Compact Intake & Simulation Toolbar */}
+      <section className="space-y-3 border-b border-[var(--border-subtle)] pb-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100">Incident Intake &amp; Fault Simulation</h2>
-            <p className="text-[11px] text-slate-400">
-              Launch a controlled fault scenario, submit a new incident, or upload logs/screenshots/CSV files.
-            </p>
-          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={() => handleSimulate("db_pool_exhaustion")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[5px] bg-[#d97724] px-3 text-xs font-semibold text-[#0d0f12] hover:bg-[#e58530] disabled:opacity-50"
             >
               <Play className="h-3 w-3 fill-current" />
               Simulate DB Pool Outage
@@ -167,9 +172,9 @@ export default function InvestigatorWorkspacePage() {
             <button
               type="button"
               onClick={() => setShowIntakeForm((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+              className="inline-flex h-7 items-center gap-1 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[#e8ecf1] hover:bg-[var(--bg-hover)]"
             >
-              <Plus className="h-3.5 w-3.5 text-blue-400" />
+              <Plus className="h-3.5 w-3.5 text-[#d97724]" />
               New Incident
             </button>
             {activeIncident && (
@@ -178,54 +183,60 @@ export default function InvestigatorWorkspacePage() {
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
+                  setActionError(null);
                   try {
                     await api.investigateIncident(activeIncident.id);
                     await refreshAll(activeIncident.id);
+                  } catch (err) {
+                    setActionError(err instanceof Error ? err.message : "Re-investigation failed");
                   } finally {
                     setBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex h-7 items-center gap-1 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1] disabled:opacity-50"
               >
-                <RotateCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-                Re-investigate
+                <RotateCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} />
+                Re-run
               </button>
             )}
           </div>
-        </div>
 
-        <div className="flex flex-wrap gap-2 text-[11px]">
-          {[
-            ["api_timeout", "API Timeout"],
-            ["failed_deployment", "Bad Rollout v2.14.0"],
-            ["auth_dependency_failure", "Auth / Redis Cascade"],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              disabled={busy}
-              onClick={() => handleSimulate(key)}
-              className="rounded-md border border-slate-800 bg-slate-950/80 px-2.5 py-1 text-slate-300 hover:border-blue-500/50 hover:text-white disabled:opacity-50"
-            >
-              + {label}
-            </button>
-          ))}
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {[
+              ["api_timeout", "API Timeout"],
+              ["failed_deployment", "Bad Rollout"],
+              ["auth_dependency_failure", "Auth / Redis"],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                disabled={busy}
+                onClick={() => handleSimulate(key)}
+                className="rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2 py-0.5 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1] disabled:opacity-50"
+              >
+                + {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {showIntakeForm && (
-          <form onSubmit={handleCustomIncident} className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/90 p-4">
+          <form
+            onSubmit={handleCustomIncident}
+            className="space-y-3 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4"
+          >
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Incident title..."
-                className="rounded-lg border border-slate-700 bg-[#090f1e] px-3 py-2 text-xs text-slate-100"
+                className="h-8 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 text-xs text-[#e8ecf1]"
               />
               <select
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-[#090f1e] px-3 py-2 text-xs text-slate-100"
+                className="h-8 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 text-xs text-[#e8ecf1]"
               >
                 <option value="critical">Critical</option>
                 <option value="high">High</option>
@@ -235,7 +246,7 @@ export default function InvestigatorWorkspacePage() {
               <select
                 value={service}
                 onChange={(e) => setService(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-[#090f1e] px-3 py-2 text-xs text-slate-100"
+                className="h-8 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 font-mono text-xs text-[#e8ecf1]"
               >
                 <option value="api-gateway">api-gateway</option>
                 <option value="postgres-primary">postgres-primary</option>
@@ -250,27 +261,27 @@ export default function InvestigatorWorkspacePage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Symptoms, error codes, or user impact..."
-              className="w-full rounded-lg border border-slate-700 bg-[#090f1e] px-3 py-2 text-xs text-slate-100"
+              className="w-full rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 py-2 text-xs text-[#e8ecf1]"
             />
             <textarea
               rows={2}
               value={logs}
               onChange={(e) => setLogs(e.target.value)}
               placeholder="Optional log snippet..."
-              className="w-full rounded-lg border border-slate-700 bg-[#090f1e] px-3 py-2 font-mono text-xs text-slate-100"
+              className="w-full rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 py-2 font-mono text-xs text-[#e8ecf1]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowIntakeForm(false)}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
+                className="rounded-[5px] border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                className="rounded-[5px] bg-[#d97724] px-3.5 py-1.5 text-xs font-semibold text-[#0d0f12] hover:bg-[#e58530]"
               >
                 Create &amp; Investigate
               </button>
@@ -279,64 +290,72 @@ export default function InvestigatorWorkspacePage() {
         )}
       </section>
 
-      {/* Internal 4-Agent Forensic Pipeline */}
+      {/* 4-Agent Forensic Execution Strip */}
       {activeIncident && (
-        <section className="rounded-2xl border border-slate-800 bg-[#090f1e]/90 p-4 space-y-3">
+        <section className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-300">
-              <Cpu className="h-4 w-4" />
-              Internal Investigation Agents (4)
-            </div>
-            <div className="flex items-center gap-2 text-[11px]">
-              <Link href="/agents/memory" className="text-purple-300 hover:underline">
+            <h2 className="font-mono text-[11px] font-semibold uppercase text-[var(--text-secondary)]">
+              Forensic Pipeline (4 Agents)
+            </h2>
+            <div className="flex items-center gap-3 font-mono text-[11px]">
+              <Link href="/agents/memory" className="text-[#b4cef0] hover:underline">
                 Memory →
               </Link>
-              <Link href="/agents/recovery" className="text-amber-300 hover:underline">
+              <Link href="/agents/recovery" className="text-[#f3c75d] hover:underline">
                 Recovery →
               </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2">
             {investigatorSteps.map((step) => (
-              <div key={step.agent_id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+              <div key={step.agent_id} className="bg-[var(--bg-surface)] p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-100">{step.agent_name}</span>
-                  <div className="flex items-center gap-1">
-                    <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                  <span className="font-semibold text-[#e8ecf1]">{step.agent_name}</span>
+                  <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                    <span className="text-[#8ec2ff]">
                       {step.status === "pending" ? "pending" : step.execution_mode}
                     </span>
                     {typeof step.output?.llm_error === "string" && step.output.llm_error && (
-                      <span
-                        title={step.output.llm_error}
-                        className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300"
-                      >
-                        fallback
+                      <span title={step.output.llm_error} className="text-[#f3c75d]">
+                        · fallback
                       </span>
                     )}
                   </div>
                 </div>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">{step.summary || step.role}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  {step.summary || step.role}
+                </p>
               </div>
             ))}
           </div>
         </section>
       )}
 
-      {/* Sub-navigation: Evidence & Hypotheses | Dependency Graph | Timeline */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1 rounded-xl border border-slate-800 bg-[#090f1e] p-1">
-          {[
-            ["evidence", "Evidence & Hypotheses", <FileSearch key="e" className="h-3.5 w-3.5" />],
-            ["topology", "Dependency Graph", <Network key="n" className="h-3.5 w-3.5" />],
-            ["timeline", "Timeline & Logs", <Terminal key="t" className="h-3.5 w-3.5" />],
-          ].map(([id, label, icon]) => (
+      {/* Segmented Sub-View Controls + Upload */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+        <div
+          role="tablist"
+          aria-label="Investigation views"
+          className="inline-flex rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-0.5"
+        >
+          {(
+            [
+              ["evidence", "Evidence & Hypotheses", <FileSearch key="e" className="h-3.5 w-3.5" />],
+              ["topology", "Topology", <Network key="n" className="h-3.5 w-3.5" />],
+              ["timeline", "Timeline & Logs", <Terminal key="t" className="h-3.5 w-3.5" />],
+            ] as const
+          ).map(([id, label, icon]) => (
             <button
-              key={String(id)}
+              key={id}
+              role="tab"
+              aria-selected={subTab === id}
               type="button"
-              onClick={() => setSubTab(id as "evidence" | "topology" | "timeline")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                subTab === id ? "bg-blue-600 text-white" : "text-slate-400 hover:text-slate-200"
+              onClick={() => setSubTab(id)}
+              className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                subTab === id
+                  ? "bg-[var(--bg-elevated)] text-[#e8ecf1]"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
               }`}
             >
               {icon}
@@ -346,9 +365,9 @@ export default function InvestigatorWorkspacePage() {
         </div>
 
         {activeIncident && (
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800">
-            <Upload className="h-3.5 w-3.5 text-cyan-300" />
-            <span>Upload PNG / JPG / LOG / TXT / CSV</span>
+          <label className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[#e8ecf1] hover:bg-[var(--bg-hover)]">
+            <Upload className="h-3.5 w-3.5 text-[#d97724]" />
+            <span>Upload Evidence</span>
             <input
               type="file"
               accept=".png,.jpg,.jpeg,.txt,.log,.csv"
@@ -360,25 +379,26 @@ export default function InvestigatorWorkspacePage() {
       </div>
 
       {subTab === "evidence" && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {!activeIncident ? (
-            <div className="rounded-2xl border border-slate-800 bg-[#090f1e] p-8 text-center text-xs text-slate-400">
-              No active incident yet. Click &ldquo;Simulate DB Pool Outage&rdquo; or &ldquo;New Incident&rdquo; above
-              to start forensic investigation.
+            <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-xs text-[var(--text-muted)]">
+              No active incident. Run a simulation or file a new incident above to begin investigation.
             </div>
           ) : (
             <>
-              {/* Confirmed Facts vs Probable Causes vs Unknown Information */}
+              {/* Verified Facts vs Unknowns — hairline left-stripe separation */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-emerald-500/30 bg-[#090f1e]/90 p-4 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Confirmed Facts (Observed Telemetry &amp; Logs)
+                <div className="border-l-2 border-[#2eb67d] bg-[var(--bg-surface)] p-4">
+                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-[#6fd9aa]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Verified Facts
                   </div>
                   {confirmedFacts.length === 0 ? (
-                    <p className="text-xs text-slate-400">No concrete log facts extracted yet.</p>
+                    <p className="mt-2 text-xs text-[var(--text-muted)]">
+                      No concrete telemetry facts extracted yet.
+                    </p>
                   ) : (
-                    <ul className="list-disc space-y-1 pl-4 text-xs text-slate-200">
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-[var(--text-secondary)]">
                       {confirmedFacts.slice(0, 8).map((f, i) => (
                         <li key={i}>{f}</li>
                       ))}
@@ -386,15 +406,17 @@ export default function InvestigatorWorkspacePage() {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-amber-500/30 bg-[#090f1e]/90 p-4 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-                    <HelpCircle className="h-4 w-4" />
-                    Unknown / Missing Information
+                <div className="border-l-2 border-[#e5a00d] bg-[var(--bg-surface)] p-4">
+                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-[#f3c75d]">
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    Unknown / Missing
                   </div>
                   {unknowns.length === 0 ? (
-                    <p className="text-xs text-slate-400">No missing evidence flagged.</p>
+                    <p className="mt-2 text-xs text-[var(--text-muted)]">
+                      No missing evidence flagged.
+                    </p>
                   ) : (
-                    <ul className="list-disc space-y-1 pl-4 text-xs text-amber-100/90">
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-[var(--text-secondary)]">
                       {unknowns.slice(0, 6).map((u, i) => (
                         <li key={i}>{u}</li>
                       ))}
@@ -403,80 +425,84 @@ export default function InvestigatorWorkspacePage() {
                 </div>
               </div>
 
-              {/* Probable Causes (Root Cause Hypotheses) */}
-              <div className="rounded-2xl border border-slate-800 bg-[#090f1e]/90 p-4 space-y-3">
+              {/* Ranked AI Hypotheses */}
+              <section className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-100">
-                    Probable Causes &amp; Ranked Hypotheses
+                  <h3 className="text-sm font-semibold text-[#e8ecf1]">
+                    Ranked Root-Cause Hypotheses{" "}
+                    <span className="font-mono text-[10px] font-normal text-[var(--text-muted)]">
+                      (AI-generated)
+                    </span>
                   </h3>
                   <Link
                     href="/agents/recovery"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-amber-300 hover:underline"
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-[#f3c75d] hover:underline"
                   >
-                    Review Recovery Plan <ArrowRight className="h-3 w-3" />
+                    Recovery Plan <ArrowRight className="h-3 w-3" />
                   </Link>
                 </div>
 
-                {activeIncident.hypotheses.map((h) => (
-                  <div key={h.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-blue-500/20 px-1.5 py-0.5 font-mono text-[11px] text-blue-300">
-                          #{h.rank}
-                        </span>
-                        <span className="text-xs font-semibold text-slate-100">{h.title}</span>
+                <div className="divide-y divide-[var(--border-subtle)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                  {activeIncident.hypotheses.map((h) => (
+                    <div key={h.id} className="space-y-2 p-4 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[11px] text-[#8ec2ff]">#{h.rank}</span>
+                          <span className="font-semibold text-[#e8ecf1]">{h.title}</span>
+                        </div>
+                        <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">
+                          <span className="uppercase text-[var(--text-muted)]">{h.status}</span>
+                          <span className="text-[#e8ecf1]">
+                            {(h.confidence * 100).toFixed(0)}%
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] uppercase text-slate-200">
-                          {h.status}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-cyan-300">
-                          {(h.confidence * 100).toFixed(0)}%
-                        </span>
-                      </div>
+                      <p className="text-[var(--text-secondary)]">{h.description}</p>
+                      {h.supporting_evidence.length > 0 && (
+                        <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-secondary)]">
+                          {h.supporting_evidence.map((s, i) => (
+                            <li key={i}>{s}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {h.contradicting_evidence.length > 0 && (
+                        <div className="flex items-start gap-1.5 text-[11px] text-[#f59c9f]">
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>Contradicting: {h.contradicting_evidence.join("; ")}</span>
+                        </div>
+                      )}
                     </div>
-                    <p className="text-xs text-slate-300">{h.description}</p>
-                    {h.supporting_evidence.length > 0 && (
-                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-300">
-                        {h.supporting_evidence.map((s, i) => (
-                          <li key={i}>{s}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {h.contradicting_evidence.length > 0 && (
-                      <div className="flex items-start gap-1.5 text-[11px] text-rose-300">
-                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>Contradicting: {h.contradicting_evidence.join("; ")}</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </section>
 
-              {/* Uploaded Evidence Explorer */}
-              <div className="rounded-2xl border border-slate-800 bg-[#090f1e]/90 p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-slate-100">Evidence Explorer</h3>
-                <div className="space-y-2.5">
+              {/* Evidence Ledger */}
+              <section className="space-y-2.5">
+                <h3 className="text-sm font-semibold text-[#e8ecf1]">Evidence Log</h3>
+                <div className="divide-y divide-[var(--border-subtle)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                   {activeIncident.evidence.map((ev) => (
-                    <div key={ev.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[11px] uppercase text-cyan-300">
-                          {ev.source_type} {ev.filename ? `· ${ev.filename}` : ""}
+                    <div key={ev.id} className="space-y-1.5 p-3.5 text-xs">
+                      <div className="flex items-center justify-between font-mono text-[10px]">
+                        <span className="uppercase text-[#8ec2ff]">
+                          {ev.source_type}
+                          {ev.filename ? ` · ${ev.filename}` : ""}
                         </span>
-                        <span className="text-[10px] text-slate-500">{ev.created_at.slice(11, 19)}Z</span>
+                        <span className="text-[var(--text-muted)]">
+                          {ev.created_at.slice(11, 19)}Z
+                        </span>
                       </div>
-                      <p className="text-slate-200">{ev.summary}</p>
+                      <p className="text-[var(--text-secondary)]">{ev.summary}</p>
                       {ev.image_preview_data_url && (
                         <img
                           src={ev.image_preview_data_url}
                           alt={ev.filename || "Uploaded visual evidence"}
-                          className="max-h-44 rounded-lg border border-slate-700 object-contain"
+                          className="max-h-44 rounded-[4px] border border-[var(--border-strong)] object-contain"
                         />
                       )}
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             </>
           )}
         </div>
@@ -485,35 +511,37 @@ export default function InvestigatorWorkspacePage() {
       {subTab === "topology" && <TopologyTab simulation={simulation} />}
 
       {subTab === "timeline" && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-800 bg-[#090f1e]/90 p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-100">Incident Investigation Timeline</h3>
+        <div className="space-y-5">
+          <section className="space-y-2.5">
+            <h3 className="text-sm font-semibold text-[#e8ecf1]">Investigation Timeline</h3>
             {!activeIncident || activeIncident.timeline.length === 0 ? (
-              <p className="text-xs text-slate-400">No timeline events recorded yet.</p>
+              <p className="text-xs text-[var(--text-muted)]">No timeline events recorded yet.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-[var(--border-subtle)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                 {activeIncident.timeline.map((t) => (
-                  <div key={t.id} className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-cyan-300">{t.actor}</span>
-                      <span className="font-mono text-slate-500">{t.timestamp.slice(11, 19)}Z</span>
+                  <div key={t.id} className="px-3.5 py-2.5 text-xs">
+                    <div className="flex items-center justify-between font-mono text-[10px]">
+                      <span className="text-[#d97724]">{t.actor}</span>
+                      <span className="text-[var(--text-muted)]">
+                        {t.timestamp.slice(11, 19)}Z
+                      </span>
                     </div>
-                    <div className="mt-1 font-medium text-slate-100">{t.title}</div>
-                    <div className="mt-0.5 text-slate-300">{t.detail}</div>
+                    <div className="mt-0.5 font-medium text-[#e8ecf1]">{t.title}</div>
+                    <div className="mt-0.5 text-[var(--text-secondary)]">{t.detail}</div>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="rounded-2xl border border-slate-800 bg-black/60 p-4">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Live Simulator Log Tail
+          <section className="space-y-2">
+            <h3 className="font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
+              Simulator Log Tail
             </h3>
-            <pre className="max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-slate-300">
-              {(simulation?.recent_logs || []).join("\n")}
+            <pre className="max-h-56 overflow-auto rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              {(simulation?.recent_logs || []).join("\n") || "No logs yet."}
             </pre>
-          </div>
+          </section>
         </div>
       )}
     </AgentWorkspaceShell>

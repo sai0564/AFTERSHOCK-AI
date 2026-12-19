@@ -16,6 +16,7 @@ export default function LearningWorkspacePage() {
     incidents,
     activeIncident,
     activeIncidentId,
+    errorBanner,
     setActiveIncidentId,
     refreshAll,
   } = useWorkspaceData();
@@ -36,7 +37,7 @@ export default function LearningWorkspacePage() {
   }, [loadPatterns, incidents.length]);
 
   const learningStep = activeIncident?.agent_steps.find((s) => s.agent_id === "learning");
-  const statusText = `${patterns?.postmortems_count ?? 0} Postmortems · ${patterns?.total_memories ?? 0} Stored Memories`;
+  const statusText = `${patterns?.postmortems_count ?? 0} postmortems · ${patterns?.total_memories ?? 0} memories`;
 
   return (
     <AgentWorkspaceShell
@@ -46,6 +47,7 @@ export default function LearningWorkspacePage() {
       incidents={incidents}
       activeIncidentId={activeIncidentId}
       operationalStatusText={statusText}
+      errorBanner={errorBanner}
       onSelectIncident={(id) => setActiveIncidentId(id)}
       onRefresh={async () => {
         await refreshAll();
@@ -62,52 +64,61 @@ export default function LearningWorkspacePage() {
         await refreshAll(inc.id);
       }}
     >
-      {/* Historical Incident Patterns */}
-      <section className="rounded-2xl border border-emerald-500/30 bg-[#090f1e]/90 p-5 space-y-4">
+      {/* Historical Pattern Matrix — Flat Hairline Columns */}
+      <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-            <TrendingUp className="h-4 w-4" />
-            Recurring Operational Patterns
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#e8ecf1]">
+            <TrendingUp className="h-4 w-4 text-[#2eb67d]" />
+            <span>Recurring Operational Patterns</span>
           </div>
           {learningStep && (
-            <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-              Agent mode: {learningStep.status === "pending" ? "awaiting verification" : learningStep.execution_mode}
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+              mode:{" "}
+              {learningStep.status === "pending"
+                ? "awaiting verification"
+                : learningStep.execution_mode}
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <Layers className="h-3.5 w-3.5 text-cyan-300" />
+        <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="p-3.5">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
+              <Layers className="h-3 w-3 text-[#8ec2ff]" />
               Recurring Services
             </div>
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-2.5 space-y-1.5">
               {(patterns?.recurring_services || []).length === 0 ? (
-                <li className="text-slate-500">No incidents recorded yet</li>
+                <li className="text-[var(--text-muted)]">None recorded</li>
               ) : (
-                patterns?.recurring_services.slice(0, 3).map((s) => (
-                  <li key={s.service} className="flex justify-between font-mono text-[11px] text-slate-200">
-                    <span>{s.service}</span>
-                    <span className="text-cyan-300">{s.count}x</span>
+                patterns?.recurring_services.slice(0, 4).map((s) => (
+                  <li
+                    key={s.service}
+                    className="flex justify-between gap-2 font-mono text-[11px] tabular-nums text-[#e8ecf1]"
+                  >
+                    <span className="truncate">{s.service}</span>
+                    <span className="text-[#8ec2ff]">{s.count}x</span>
                   </li>
                 ))
               )}
             </ul>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
-              Failed Actions to Avoid
+          <div className="p-3.5">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
+              <AlertTriangle className="h-3 w-3 text-[#e5484d]" />
+              Actions to Avoid
             </div>
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-2.5 space-y-1.5">
               {(patterns?.failed_actions_to_avoid || []).length === 0 ? (
-                <li className="text-slate-500">None recorded</li>
+                <li className="text-[var(--text-muted)]">None recorded</li>
               ) : (
-                patterns?.failed_actions_to_avoid.slice(0, 3).map((a) => (
-                  <li key={a.action} className="flex justify-between font-mono text-[11px] text-rose-300">
-                    <span>{a.action}</span>
+                patterns?.failed_actions_to_avoid.slice(0, 4).map((a) => (
+                  <li
+                    key={a.action}
+                    className="flex justify-between gap-2 font-mono text-[11px] tabular-nums text-[#f59c9f]"
+                  >
+                    <span className="truncate">{a.action}</span>
                     <span>{a.count}x</span>
                   </li>
                 ))
@@ -115,18 +126,21 @@ export default function LearningWorkspacePage() {
             </ul>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              Verified Effective Fixes
+          <div className="p-3.5">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
+              <CheckCircle2 className="h-3 w-3 text-[#2eb67d]" />
+              Verified Fixes
             </div>
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-2.5 space-y-1.5">
               {(patterns?.verified_fixes || []).length === 0 ? (
-                <li className="text-slate-500">Awaiting verified resolution</li>
+                <li className="text-[var(--text-muted)]">Awaiting resolution</li>
               ) : (
-                patterns?.verified_fixes.slice(0, 3).map((f) => (
-                  <li key={f.action} className="flex justify-between font-mono text-[11px] text-emerald-300">
-                    <span>{f.action}</span>
+                patterns?.verified_fixes.slice(0, 4).map((f) => (
+                  <li
+                    key={f.action}
+                    className="flex justify-between gap-2 font-mono text-[11px] tabular-nums text-[#6fd9aa]"
+                  >
+                    <span className="truncate">{f.action}</span>
                     <span>{f.count}x</span>
                   </li>
                 ))
@@ -136,7 +150,6 @@ export default function LearningWorkspacePage() {
         </div>
       </section>
 
-      {/* Postmortem Report & Verified Knowledge Storage */}
       <PostmortemTab
         incident={activeIncident}
         onGeneratePostmortem={async (id) => {
