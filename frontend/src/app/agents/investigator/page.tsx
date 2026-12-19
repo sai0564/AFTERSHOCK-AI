@@ -147,12 +147,6 @@ export default function InvestigatorWorkspacePage() {
       errorBanner={errorBanner || actionError}
       onSelectIncident={(id) => setActiveIncidentId(id)}
       onRefresh={() => refreshAll()}
-      onSaveSettings={async (p) => {
-        await api.updateSettings(p);
-      }}
-      onResetDemo={async () => {
-        await api.resetDemo();
-      }}
       onTriggerDemo={() => handleSimulate("db_pool_exhaustion")}
       onUploadEvidence={activeIncident ? handleUploadEvidence : undefined}
     >

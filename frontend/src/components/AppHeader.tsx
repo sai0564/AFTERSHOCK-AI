@@ -10,30 +10,21 @@ import {
   Layers,
   Menu,
   Radio,
-  Settings,
   X,
 } from "lucide-react";
 import { SPECIALIST_LIST } from "@/lib/agents";
 import type { SystemStatus } from "@/lib/types";
-import { SettingsDialog } from "./SettingsDialog";
 
 interface Props {
   status: SystemStatus | null;
   errorBanner?: string | null;
-  onRefresh: () => Promise<void>;
-  onSaveSettings: (payload: Record<string, string>) => Promise<void>;
-  onResetDemo: () => Promise<void>;
 }
 
 export function AppHeader({
   status,
   errorBanner,
-  onRefresh,
-  onSaveSettings,
-  onResetDemo,
 }: Props) {
   const pathname = usePathname();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [agentsMenuOpen, setAgentsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -87,7 +78,6 @@ export function AppHeader({
           : "bg-[#697282]";
 
   return (
-    <>
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[#0d0f12]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-12 max-w-[1480px] items-center justify-between gap-4 px-4 sm:px-5">
           {/* Brand + Compact Primary Nav */}
@@ -189,8 +179,8 @@ export function AppHeader({
             </nav>
           </div>
 
-          {/* Right Status Readouts & Settings */}
-          <div className="flex items-center gap-3">
+          {/* Right Status Readouts */}
+          <div className="flex items-center gap-3 md:hidden lg:flex">
             <div className="hidden items-center gap-3 text-[11px] font-mono tabular-nums lg:flex">
               <span
                 title={status?.llm_last_error || status?.groq_text_model || "LLM Status"}
@@ -214,16 +204,6 @@ export function AppHeader({
                 {status?.hindsight_connected ? "Hindsight Live" : "SQLite Archive"}
               </span>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              title="Configure Groq & Hindsight"
-              className="inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[#e8ecf1]"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Settings</span>
-            </button>
 
             <button
               type="button"
@@ -313,20 +293,5 @@ export function AppHeader({
             </div>
           )}
       </header>
-
-      <SettingsDialog
-        open={settingsOpen}
-        status={status}
-        onClose={() => setSettingsOpen(false)}
-        onSave={async (payload) => {
-          await onSaveSettings(payload);
-          await onRefresh();
-        }}
-        onResetDemo={async () => {
-          await onResetDemo();
-          await onRefresh();
-        }}
-      />
-    </>
   );
 }

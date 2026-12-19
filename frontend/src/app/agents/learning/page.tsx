@@ -53,12 +53,6 @@ export default function LearningWorkspacePage() {
         await refreshAll();
         await loadPatterns();
       }}
-      onSaveSettings={async (p) => {
-        await api.updateSettings(p);
-      }}
-      onResetDemo={async () => {
-        await api.resetDemo();
-      }}
       onTriggerDemo={async () => {
         const inc = await api.simulateScenario("db_pool_exhaustion");
         await refreshAll(inc.id);

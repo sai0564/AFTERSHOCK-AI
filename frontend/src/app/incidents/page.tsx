@@ -23,13 +23,6 @@ export default function IncidentsPage() {
       <AppHeader
         status={status}
         errorBanner={errorBanner}
-        onRefresh={() => refreshAll()}
-        onSaveSettings={async (p) => {
-          await api.updateSettings(p);
-        }}
-        onResetDemo={async () => {
-          await api.resetDemo();
-        }}
       />
 
       <main className="mx-auto max-w-[1480px] space-y-6 px-4 py-5 sm:px-5">

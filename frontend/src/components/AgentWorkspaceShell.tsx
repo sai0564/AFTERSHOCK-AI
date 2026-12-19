@@ -18,8 +18,6 @@ interface Props {
   errorBanner?: string | null;
   onSelectIncident: (id: string) => void;
   onRefresh: () => Promise<void>;
-  onSaveSettings: (payload: Record<string, string>) => Promise<void>;
-  onResetDemo: () => Promise<void>;
   onTriggerDemo?: () => Promise<void>;
   onUploadEvidence?: (
     file: File,
@@ -38,8 +36,6 @@ export function AgentWorkspaceShell({
   errorBanner,
   onSelectIncident,
   onRefresh,
-  onSaveSettings,
-  onResetDemo,
   onTriggerDemo,
   onUploadEvidence,
   children,
@@ -49,9 +45,6 @@ export function AgentWorkspaceShell({
       <AppHeader
         status={status}
         errorBanner={errorBanner}
-        onRefresh={onRefresh}
-        onSaveSettings={onSaveSettings}
-        onResetDemo={onResetDemo}
       />
 
       {/* Compact Workspace Context Strip */}

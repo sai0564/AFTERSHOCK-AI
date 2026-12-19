@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Cpu } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { TopologyTab } from "@/components/TopologyTab";
-import { api } from "@/lib/api";
 import { useWorkspaceData } from "@/lib/useWorkspaceData";
 
 export default function ActivityPage() {
@@ -16,7 +15,6 @@ export default function ActivityPage() {
     activeIncidentId,
     errorBanner,
     setActiveIncidentId,
-    refreshAll,
   } = useWorkspaceData();
 
   return (
@@ -24,13 +22,6 @@ export default function ActivityPage() {
       <AppHeader
         status={status}
         errorBanner={errorBanner}
-        onRefresh={() => refreshAll()}
-        onSaveSettings={async (p) => {
-          await api.updateSettings(p);
-        }}
-        onResetDemo={async () => {
-          await api.resetDemo();
-        }}
       />
 
       <main className="mx-auto max-w-[1480px] space-y-6 px-4 py-5 sm:px-5">

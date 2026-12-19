@@ -72,12 +72,6 @@ export default function RecoveryWorkspacePage() {
       errorBanner={errorBanner || actionError}
       onSelectIncident={(id) => setActiveIncidentId(id)}
       onRefresh={() => refreshAll()}
-      onSaveSettings={async (p) => {
-        await api.updateSettings(p);
-      }}
-      onResetDemo={async () => {
-        await api.resetDemo();
-      }}
       onTriggerDemo={async () => {
         const inc = await api.simulateScenario("db_pool_exhaustion");
         await refreshAll(inc.id);

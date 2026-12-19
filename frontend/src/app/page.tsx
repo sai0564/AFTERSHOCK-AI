@@ -71,13 +71,6 @@ export default function CommandConsolePage() {
       <AppHeader
         status={status}
         errorBanner={errorBanner || demoError}
-        onRefresh={() => refreshAll()}
-        onSaveSettings={async (payload) => {
-          await api.updateSettings(payload);
-        }}
-        onResetDemo={async () => {
-          await api.resetDemo();
-        }}
       />
 
       <main className="mx-auto max-w-[1480px] space-y-6 px-4 py-5 sm:px-5">
