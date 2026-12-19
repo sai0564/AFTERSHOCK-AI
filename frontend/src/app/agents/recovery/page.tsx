@@ -32,11 +32,13 @@ export default function RecoveryWorkspacePage() {
     incidents,
     activeIncident,
     activeIncidentId,
+    errorBanner,
     setActiveIncidentId,
     refreshAll,
   } = useWorkspaceData();
 
   const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const primaryRecovery = activeIncident?.recovery_plan[0] || null;
   const recoveryStep = activeIncident?.agent_steps.find((s) => s.agent_id === "recovery");
@@ -44,8 +46,11 @@ export default function RecoveryWorkspacePage() {
 
   const handleAction = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
+    setActionError(null);
     try {
       await fn();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Recovery action failed");
     } finally {
       setBusy(null);
     }
@@ -53,8 +58,8 @@ export default function RecoveryWorkspacePage() {
 
   const statusText =
     activeIncident?.status === "awaiting_approval"
-      ? "Awaiting Human Approval"
-      : `Simulator Health: ${simulation?.overall_health || "healthy"}`;
+      ? "Awaiting Approval"
+      : `Sim: ${simulation?.overall_health || "healthy"}`;
 
   return (
     <AgentWorkspaceShell
@@ -64,6 +69,7 @@ export default function RecoveryWorkspacePage() {
       incidents={incidents}
       activeIncidentId={activeIncidentId}
       operationalStatusText={statusText}
+      errorBanner={errorBanner || actionError}
       onSelectIncident={(id) => setActiveIncidentId(id)}
       onRefresh={() => refreshAll()}
       onSaveSettings={async (p) => {
@@ -77,37 +83,36 @@ export default function RecoveryWorkspacePage() {
         await refreshAll(inc.id);
       }}
     >
-      {/* Safety Guarantee Banner */}
-      <section className="rounded-2xl border border-amber-500/30 bg-[#090f1e]/90 p-4 text-xs space-y-2">
+      {/* Safety Guarantee Strip */}
+      <section className="border-l-2 border-[#e5a00d] bg-[var(--bg-surface)] p-4 text-xs space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-semibold text-amber-300">
+          <div className="flex items-center gap-2 font-semibold text-[#f3c75d]">
             <ShieldCheck className="h-4 w-4" />
-            Human-Gated Controlled Simulator Execution
+            Human-Gated Simulator Execution
           </div>
           {recoveryStep && (
-            <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-amber-300">
-              Agent mode: {recoveryStep.execution_mode}
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+              mode: {recoveryStep.execution_mode}
             </span>
           )}
         </div>
-        <p className="text-slate-300">
-          No action touches real infrastructure. Execution runs solely in the controlled simulator and is marked
-          verified only after simulator telemetry confirms healthy recovery.
+        <p className="text-[var(--text-secondary)]">
+          Actions run exclusively in the controlled simulator and are marked verified only after telemetry confirms healthy state.
         </p>
       </section>
 
-      {/* Recommended Recovery Plan & Human Approval Gate */}
-      <section className="rounded-2xl border border-slate-800 bg-[#090f1e]/90 p-5 space-y-4">
+      {/* Recommended Recovery Plan & Approval Gate */}
+      <section className="space-y-4 border-b border-[var(--border-subtle)] pb-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-100">Recommended Recovery Plan</h2>
+          <h2 className="text-sm font-semibold text-[#e8ecf1]">Recovery Plan &amp; Approval Gate</h2>
           {primaryRecovery && (
             <span
-              className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase ${
-                primaryRecovery.risk_level === "high"
-                  ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
-                  : primaryRecovery.risk_level === "medium"
-                    ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-                    : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+              className={`rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                primaryRecovery.approval_status === "executed"
+                  ? "border-[var(--status-ok-border)] bg-[var(--status-ok-soft)] text-[#6fd9aa]"
+                  : primaryRecovery.approval_status === "rejected"
+                    ? "border-[var(--status-crit-border)] bg-[var(--status-crit-soft)] text-[#f59c9f]"
+                    : "border-[var(--status-warn-border)] bg-[var(--status-warn-soft)] text-[#f3c75d]"
               }`}
             >
               Risk: {primaryRecovery.risk_level} · {primaryRecovery.approval_status}
@@ -116,47 +121,65 @@ export default function RecoveryWorkspacePage() {
         </div>
 
         {!activeIncident || !primaryRecovery ? (
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center text-xs text-[var(--text-muted)]">
             No recovery plan generated yet. Simulate an outage or run Investigator first.
           </div>
         ) : (
           <div className="space-y-4 text-xs">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-2.5">
-              <div className="text-sm font-semibold text-slate-100">{primaryRecovery.title}</div>
-              <div className="font-mono text-[11px] text-amber-300">
-                Target: {primaryRecovery.target_service} · Action Key: {primaryRecovery.action_key}
-              </div>
-              <p className="leading-relaxed text-slate-300">{primaryRecovery.description}</p>
-
-              <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-3">
-                  <div className="font-semibold text-emerald-300">Expected Benefits</div>
-                  <p className="mt-1 text-slate-200">{primaryRecovery.expected_impact}</p>
+            <div className="divide-y divide-[var(--border-subtle)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              <div className="space-y-1.5 p-4">
+                <div className="text-sm font-semibold text-[#e8ecf1]">
+                  {primaryRecovery.title}
                 </div>
-                <div className="rounded-lg border border-slate-800 bg-[#090f1e] p-3">
-                  <div className="font-semibold text-slate-300">Blast Radius &amp; Dependencies</div>
-                  <p className="mt-1 font-mono text-[11px] text-slate-300">
-                    {blastRadius.length > 0 ? blastRadius.join(", ") : primaryRecovery.target_service}
+                <div className="font-mono text-[11px] text-[#d97724]">
+                  {primaryRecovery.target_service} · {primaryRecovery.action_key}
+                </div>
+                <p className="leading-relaxed text-[var(--text-secondary)]">
+                  {primaryRecovery.description}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                <div className="p-4">
+                  <div className="font-mono text-[10px] uppercase text-[#6fd9aa]">
+                    Expected Benefit
+                  </div>
+                  <p className="mt-1 text-[var(--text-secondary)]">
+                    {primaryRecovery.expected_impact}
+                  </p>
+                </div>
+                <div className="p-4">
+                  <div className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                    Blast Radius
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] text-[#e8ecf1]">
+                    {blastRadius.length > 0
+                      ? blastRadius.join(", ")
+                      : primaryRecovery.target_service}
                   </p>
                 </div>
               </div>
 
               {primaryRecovery.warnings.length > 0 && (
-                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">
-                  <div className="mb-1 flex items-center gap-1.5 font-semibold">
+                <div className="border-l-2 border-[#e5a00d] bg-[var(--status-warn-soft)] p-4 text-[#f3c75d]">
+                  <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     Tradeoffs &amp; Historical Warnings
                   </div>
                   {primaryRecovery.warnings.map((w, i) => (
-                    <div key={i}>{w}</div>
+                    <div key={i} className="text-xs">
+                      {w}
+                    </div>
                   ))}
                 </div>
               )}
 
               {primaryRecovery.verification_steps.length > 0 && (
-                <div className="pt-1">
-                  <div className="font-semibold text-slate-200">Telemetry Verification Checklist:</div>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <div className="p-4">
+                  <div className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                    Verification Checklist
+                  </div>
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[var(--text-secondary)]">
                     {primaryRecovery.verification_steps.map((v, i) => (
                       <li key={i}>{v}</li>
                     ))}
@@ -166,10 +189,10 @@ export default function RecoveryWorkspacePage() {
 
               {primaryRecovery.execution_result && (
                 <div
-                  className={`rounded-lg border p-3 ${
+                  className={`p-4 font-mono text-[11px] ${
                     primaryRecovery.approval_status === "executed"
-                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                      : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                      ? "bg-[var(--status-ok-soft)] text-[#6fd9aa]"
+                      : "bg-[var(--status-crit-soft)] text-[#f59c9f]"
                   }`}
                 >
                   {primaryRecovery.execution_result}
@@ -192,10 +215,12 @@ export default function RecoveryWorkspacePage() {
                         await refreshAll(activeIncident.id);
                       })
                     }
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[5px] bg-[#2eb67d] px-4 text-xs font-semibold text-[#0d0f12] hover:bg-[#38c78c] disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
-                    {busy === "approve" ? "Executing & Verifying Telemetry..." : "Approve & Execute Simulated Recovery"}
+                    {busy === "approve"
+                      ? "Executing & Verifying..."
+                      : "Approve & Execute Simulated Recovery"}
                   </button>
 
                   <button
@@ -211,7 +236,7 @@ export default function RecoveryWorkspacePage() {
                         await refreshAll(activeIncident.id);
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[5px] border border-[var(--status-crit-border)] bg-[var(--status-crit-soft)] px-4 text-xs font-medium text-[#f59c9f] hover:bg-[#e5484d]/20 disabled:opacity-50"
                   >
                     <XCircle className="h-4 w-4" />
                     Reject
@@ -228,7 +253,7 @@ export default function RecoveryWorkspacePage() {
                         await refreshAll(activeIncident.id);
                       })
                     }
-                    className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-[11px] text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                    className="h-8 w-full rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[#e8ecf1] disabled:opacity-50"
                   >
                     Alternative Test: Simulate App Restart (Verify Why Temporary Relief Fails)
                   </button>
@@ -237,19 +262,18 @@ export default function RecoveryWorkspacePage() {
             )}
 
             {activeIncident.status === "resolved" && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3">
-                <div className="flex items-center gap-2 text-emerald-200">
-                  <ShieldAlert className="h-4 w-4" />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#2eb67d] bg-[var(--status-ok-soft)] px-4 py-3 text-[#b7ebd4]">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#2eb67d]" />
                   <span>
-                    Recovery verified in simulator (health: {simulation?.overall_health}). Postmortem &amp; memory
-                    learning updated.
+                    Recovery verified in simulator (health: {simulation?.overall_health}). Postmortem &amp; memory updated.
                   </span>
                 </div>
                 <Link
                   href="/agents/learning"
-                  className="inline-flex items-center gap-1 font-semibold text-emerald-300 hover:underline"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#6fd9aa] hover:underline"
                 >
-                  Inspect Learning &amp; Postmortem <ArrowRight className="h-3.5 w-3.5" />
+                  Postmortem <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             )}
@@ -258,40 +282,59 @@ export default function RecoveryWorkspacePage() {
       </section>
 
       {/* Before / After Simulator Telemetry Verification */}
-      <section className="rounded-2xl border border-slate-800 bg-[#090f1e]/90 p-5 space-y-4">
+      <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-amber-300" />
-            <h3 className="text-sm font-semibold text-slate-100">
-              Before / After Simulator Telemetry Verification
+            <Activity className="h-3.5 w-3.5 text-[#d97724]" />
+            <h3 className="text-sm font-semibold text-[#e8ecf1]">
+              Telemetry Verification
             </h3>
           </div>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+            className={`font-mono text-[10px] font-semibold uppercase ${
               simulation?.overall_health === "healthy"
-                ? "bg-emerald-500/20 text-emerald-300"
+                ? "text-[#6fd9aa]"
                 : simulation?.overall_health === "degraded"
-                  ? "bg-amber-500/20 text-amber-200"
-                  : "bg-rose-500/20 text-rose-300"
+                  ? "text-[#f3c75d]"
+                  : "text-[#f59c9f]"
             }`}
           >
             {simulation?.overall_health || "healthy"}
           </span>
         </div>
 
-        <div className="h-56 w-full">
+        <div className="h-52 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={simulation?.metrics || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis dataKey="timestamp" stroke="#64748b" fontSize={11} />
-              <YAxis yAxisId="left" stroke="#f59e0b" fontSize={11} />
-              <YAxis yAxisId="right" orientation="right" stroke="#10b981" domain={[0, 100]} fontSize={11} />
+              <CartesianGrid strokeDasharray="2 4" stroke="#242933" />
+              <XAxis
+                dataKey="timestamp"
+                stroke="#697282"
+                fontSize={10}
+                fontFamily="var(--font-jetbrains-mono), monospace"
+              />
+              <YAxis
+                yAxisId="left"
+                stroke="#d97724"
+                fontSize={10}
+                fontFamily="var(--font-jetbrains-mono), monospace"
+              />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                stroke="#2eb67d"
+                domain={[0, 100]}
+                fontSize={10}
+                fontFamily="var(--font-jetbrains-mono), monospace"
+              />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#090f1e",
-                  borderColor: "#1e293b",
-                  borderRadius: "8px",
-                  fontSize: "12px",
+                  backgroundColor: "#1a1e25",
+                  borderColor: "#343b48",
+                  borderRadius: "6px",
+                  fontSize: "11px",
+                  fontFamily: "var(--font-jetbrains-mono), monospace",
+                  color: "#e8ecf1",
                 }}
               />
               <Area
@@ -299,43 +342,47 @@ export default function RecoveryWorkspacePage() {
                 type="monotone"
                 dataKey="api_latency_ms"
                 name="API Latency (ms)"
-                stroke="#f59e0b"
-                fill="#f59e0b"
-                fillOpacity={0.15}
+                stroke="#d97724"
+                strokeWidth={1.75}
+                fill="#d97724"
+                fillOpacity={0.12}
               />
               <Area
                 yAxisId="right"
                 type="monotone"
                 dataKey="db_connections"
                 name="DB Connections (/100)"
-                stroke="#10b981"
-                fill="#10b981"
-                fillOpacity={0.18}
+                stroke="#2eb67d"
+                strokeWidth={1.75}
+                fill="#2eb67d"
+                fillOpacity={0.12}
               />
             </AreaChart>
           </ResponsiveContainer>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2 lg:grid-cols-3">
           {simulation?.services.map((svc) => (
-            <div key={svc.id} className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] text-slate-200">{svc.id}</span>
+            <div key={svc.id} className="bg-[var(--bg-surface)] p-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-[11px] text-[#e8ecf1]">{svc.id}</span>
                 <span
-                  className={`text-[10px] font-semibold uppercase ${
+                  className={`font-mono text-[10px] font-medium uppercase ${
                     svc.status === "healthy"
-                      ? "text-emerald-300"
+                      ? "text-[#6fd9aa]"
                       : svc.status === "degraded"
-                        ? "text-amber-300"
-                        : "text-rose-300"
+                        ? "text-[#f3c75d]"
+                        : "text-[#f59c9f]"
                   }`}
                 >
                   {svc.status}
                 </span>
               </div>
-              <div className="mt-1 font-mono text-[11px] text-slate-400">
+              <div className="mt-1 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
                 {svc.latency_ms.toFixed(0)}ms · err {svc.error_rate.toFixed(1)}%
-                {svc.kind === "database" ? ` · ${svc.db_connections}/${svc.db_max_connections}` : ""}
+                {svc.kind === "database"
+                  ? ` · ${svc.db_connections}/${svc.db_max_connections}`
+                  : ""}
               </div>
             </div>
           ))}

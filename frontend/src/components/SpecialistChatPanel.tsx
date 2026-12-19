@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, Sparkles, Volume2 } from "lucide-react";
+import { RotateCcw, Terminal, Volume2 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { SpecialistMeta } from "@/lib/agents";
 import type { SpecialistChatTurn } from "@/lib/types";
@@ -22,7 +22,11 @@ interface Props {
   specialist: SpecialistMeta;
   activeIncidentId: string | null;
   onAfterReply?: () => Promise<void>;
-  onUploadEvidence?: (file: File, note: string, sourceType: "log" | "screenshot" | "camera") => Promise<void>;
+  onUploadEvidence?: (
+    file: File,
+    note: string,
+    sourceType: "log" | "screenshot" | "camera",
+  ) => Promise<void>;
 }
 
 export function SpecialistChatPanel({
@@ -165,7 +169,7 @@ export function SpecialistChatPanel({
         {
           id: `err-${Date.now()}`,
           role: "assistant",
-          content: `Unable to reach specialist backend: ${err instanceof Error ? err.message : "unknown error"}`,
+          content: `Backend request failed: ${err instanceof Error ? err.message : "unknown error"}`,
           inputMode: "text",
           usedGroq: false,
         },
@@ -194,75 +198,77 @@ export function SpecialistChatPanel({
   };
 
   return (
-    <section className="flex h-[680px] flex-col overflow-hidden rounded-2xl border border-slate-800/90 bg-[#080e1d]/95 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <img
-            src={specialist.image}
-            alt={specialist.name}
-            className="h-8 w-8 rounded-lg border border-slate-700 object-cover"
-          />
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xs font-bold tracking-wider text-slate-100">{specialist.name} CONSOLE</h2>
-              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${specialist.accentBadge}`}>
-                {activeIncidentId ? `Context: ${activeIncidentId}` : "Standby"}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">Conversational &amp; evidence-grounded specialist</p>
-          </div>
+    <section
+      aria-label={`${specialist.name} operational console`}
+      className="flex h-[calc(100vh-148px)] min-h-[540px] max-h-[780px] flex-col overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+          <h2 className="truncate font-mono text-[11px] font-semibold text-[#e8ecf1]">
+            {specialist.name} CONSOLE
+          </h2>
+          <span className="rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+            {activeIncidentId || "NO_CTX"}
+          </span>
         </div>
 
         <button
           type="button"
           onClick={clearConversation}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800"
+          title="Clear conversation"
+          className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-[var(--border-subtle)] px-2 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1]"
         >
           <RotateCcw className="h-3 w-3" />
-          Clear
+          Reset
         </button>
       </div>
 
       {/* Quick Prompts */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-800/60 bg-slate-950/40 px-4 py-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2">
         {specialist.samplePrompts.map((prompt) => (
           <button
             key={prompt}
             type="button"
             disabled={loading}
             onClick={() => sendMessage(prompt, "text")}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/80 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-slate-500 hover:text-white disabled:opacity-50"
+            className="rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[#e8ecf1] disabled:opacity-50"
           >
-            <Sparkles className="h-2.5 w-2.5 text-cyan-300" />
             {prompt}
           </button>
         ))}
       </div>
 
-      {/* Transcript */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      {/* Transcript — flat log-entry styling */}
+      <div className="flex-1 divide-y divide-[var(--border-subtle)] overflow-y-auto">
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
+            className={`px-3.5 py-3 text-xs leading-relaxed ${
               msg.role === "user"
-                ? "ml-8 border-cyan-500/30 bg-cyan-500/10 text-slate-100"
-                : "mr-4 border-slate-800 bg-[#0d162a]/90 text-slate-200"
+                ? "bg-[var(--bg-inset)]"
+                : "border-l-2 bg-transparent"
             }`}
+            style={
+              msg.role === "assistant"
+                ? { borderLeftColor: specialist.accentHex }
+                : undefined
+            }
           >
-            <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-slate-400">
+            <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[10px] text-[var(--text-muted)]">
               <div className="flex items-center gap-2">
-                <span>{msg.role === "user" ? `Engineer (${msg.inputMode})` : specialist.name}</span>
+                <span className={msg.role === "user" ? "text-[#e8ecf1]" : specialist.accentText}>
+                  {msg.role === "user" ? `OPERATOR [${msg.inputMode.toUpperCase()}]` : specialist.name}
+                </span>
                 {msg.role === "assistant" && msg.usedGroq !== undefined && (
                   <span
                     title={msg.llmError || undefined}
-                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] ${
-                      msg.usedGroq
-                        ? "bg-emerald-500/15 text-emerald-300"
-                        : "bg-amber-500/15 text-amber-300"
-                    }`}
+                    className={
+                      msg.usedGroq ? "text-[#2eb67d]" : "text-[#e5a00d]"
+                    }
                   >
-                    {msg.usedGroq ? "groq llm" : "deterministic fallback"}
+                    {msg.usedGroq ? "· groq_llm" : "· fallback"}
                   </span>
                 )}
               </div>
@@ -271,7 +277,8 @@ export function SpecialistChatPanel({
                 <button
                   type="button"
                   onClick={() => speakText(msg.content)}
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-cyan-300 hover:bg-slate-800"
+                  title="Read response aloud"
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[#e8ecf1]"
                 >
                   <Volume2 className="h-3 w-3" />
                   Speak
@@ -279,20 +286,20 @@ export function SpecialistChatPanel({
               )}
             </div>
 
-            <div className="whitespace-pre-wrap">{msg.content}</div>
+            <div className="whitespace-pre-wrap text-[#dce2ea]">{msg.content}</div>
 
             {msg.evidenceNotes && msg.evidenceNotes.length > 0 && (
-              <div className="mt-2 border-t border-slate-800/70 pt-1.5 text-[10px] text-slate-400">
-                {msg.evidenceNotes.join(" · ")}
+              <div className="mt-2 font-mono text-[10px] text-[var(--text-muted)]">
+                Source: {msg.evidenceNotes.join(" · ")}
               </div>
             )}
           </div>
         ))}
 
         {loading && (
-          <div className="mr-8 flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0d162a]/70 px-3.5 py-2.5 text-xs text-slate-300">
-            <span className={`h-2 w-2 animate-pulse rounded-full ${specialist.accentDot}`} />
-            <span>{specialist.name} is analyzing context via Groq...</span>
+          <div className="flex items-center gap-2 px-3.5 py-3 text-xs text-[var(--text-secondary)]">
+            <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${specialist.accentDot}`} />
+            <span className="font-mono text-[11px]">{specialist.name} querying context...</span>
           </div>
         )}
         <div ref={bottomRef} />
@@ -316,7 +323,7 @@ export function SpecialistChatPanel({
         onUploadEvidence={
           onUploadEvidence ||
           (async () => {
-            throw new Error("Create or select an incident in Investigator to upload evidence files.");
+            throw new Error("Open Investigator with an active incident to upload evidence files.");
           })
         }
       />

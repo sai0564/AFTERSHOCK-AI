@@ -9,12 +9,20 @@ import { useWorkspaceData } from "@/lib/useWorkspaceData";
 
 export default function IncidentsPage() {
   const router = useRouter();
-  const { status, simulation, incidents, setActiveIncidentId, refreshAll } = useWorkspaceData();
+  const {
+    status,
+    simulation,
+    incidents,
+    errorBanner,
+    setActiveIncidentId,
+    refreshAll,
+  } = useWorkspaceData();
 
   return (
-    <div className="cyber-grid-bg min-h-screen bg-[#040711] text-slate-100">
+    <div className="console-canvas min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <AppHeader
         status={status}
+        errorBanner={errorBanner}
         onRefresh={() => refreshAll()}
         onSaveSettings={async (p) => {
           await api.updateSettings(p);
@@ -24,7 +32,16 @@ export default function IncidentsPage() {
         }}
       />
 
-      <main className="mx-auto max-w-[1440px] space-y-8 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-[1480px] space-y-6 px-4 py-5 sm:px-5">
+        <div className="border-b border-[var(--border-subtle)] pb-3">
+          <h1 className="text-lg font-semibold text-[#e8ecf1]">
+            Incidents &amp; Fault Simulation
+          </h1>
+          <p className="text-xs text-[var(--text-muted)]">
+            Trigger controlled infrastructure scenarios, inspect live telemetry, and review incident history.
+          </p>
+        </div>
+
         <OverviewTab
           status={status}
           simulation={simulation}

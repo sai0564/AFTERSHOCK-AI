@@ -1,18 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Activity,
-  AlertOctagon,
-  Brain,
-  CheckCircle2,
-  Database,
-  Play,
-  Plus,
-  RefreshCw,
-  Server,
-  ShieldAlert,
-} from "lucide-react";
+import { Activity, Database, Play, Plus, RefreshCw, Server } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -43,38 +32,36 @@ interface Props {
 const SCENARIOS = [
   {
     key: "db_pool_exhaustion",
-    title: "DB Connection Pool Exhaustion",
-    desc: "Saturates postgres-primary (99/100 slots), spikes api-gateway latency to 4.8s & 504s.",
-    badge: "Primary Demo",
+    title: "DB Pool Exhaustion",
+    desc: "Saturates postgres-primary (99/100 slots), spikes api-gateway latency & 504s.",
+    tag: "PRIMARY",
   },
   {
     key: "api_timeout",
-    title: "API Worker Pool Saturation",
-    desc: "Heavy export endpoint exhausts api-gateway threads without a circuit breaker.",
-    badge: "Latency",
+    title: "API Worker Saturation",
+    desc: "Heavy export endpoint exhausts api-gateway threads without circuit breaker.",
+    tag: "LATENCY",
   },
   {
     key: "failed_deployment",
-    title: "Bad Release Rollout (v2.14.0-bad)",
-    desc: "Introduces unhandled KeyError causing 62% HTTP 500 error spike.",
-    badge: "Rollback",
+    title: "Bad Rollout v2.14.0-bad",
+    desc: "Unhandled KeyError causing 62% HTTP 500 spike immediately after deploy.",
+    tag: "ROLLBACK",
   },
   {
     key: "auth_dependency_failure",
-    title: "Auth / Redis Cache Cascade",
+    title: "Auth / Redis Cascade",
     desc: "Redis maxclients exhaustion breaks auth-service token validation (503).",
-    badge: "Cascade",
+    tag: "CASCADE",
   },
 ];
 
 export function OverviewTab({
   status,
   simulation,
-  incidents,
   onSimulateScenario,
   onCreateIncident,
   onResetSimulation,
-  onSelectIncident,
 }: Props) {
   const [busyScenario, setBusyScenario] = useState<string | null>(null);
   const [showCustomForm, setShowCustomForm] = useState(false);
@@ -84,11 +71,15 @@ export function OverviewTab({
   const [description, setDescription] = useState("");
   const [logs, setLogs] = useState("");
   const [creating, setCreating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleScenario = async (key: string) => {
     setBusyScenario(key);
+    setErrorMsg(null);
     try {
       await onSimulateScenario(key);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to simulate scenario");
     } finally {
       setBusyScenario(null);
     }
@@ -98,6 +89,7 @@ export function OverviewTab({
     e.preventDefault();
     if (!title.trim() || !description.trim()) return;
     setCreating(true);
+    setErrorMsg(null);
     try {
       await onCreateIncident({
         title: title.trim(),
@@ -110,136 +102,145 @@ export function OverviewTab({
       setDescription("");
       setLogs("");
       setShowCustomForm(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to create incident");
     } finally {
       setCreating(false);
     }
   };
 
+  const healthColor =
+    simulation?.overall_health === "outage"
+      ? "text-[#f59c9f]"
+      : simulation?.overall_health === "degraded"
+        ? "text-[#f3c75d]"
+        : "text-[#6fd9aa]";
+
   return (
     <div className="space-y-6">
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Active Incidents</span>
-            <ShieldAlert className="h-4 w-4 text-amber-400" />
+      {/* Flat Hairline KPI Strip */}
+      <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="px-4 py-3.5">
+          <div className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+            Active Incidents
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-100">
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#e8ecf1]">
             {status?.active_incidents ?? 0}
           </div>
-          <div className="mt-1 text-[11px] text-slate-400">Live multi-agent tracking</div>
         </div>
-
-        <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Critical Incidents</span>
-            <AlertOctagon className="h-4 w-4 text-rose-400" />
+        <div className="px-4 py-3.5">
+          <div className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+            Critical Open
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-100">
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#f59c9f]">
             {status?.critical_incidents ?? 0}
           </div>
-          <div className="mt-1 text-[11px] text-slate-400">High-priority outages</div>
         </div>
-
-        <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Resolved Incidents</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+        <div className="px-4 py-3.5">
+          <div className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+            Resolved
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-100">
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#6fd9aa]">
             {status?.resolved_incidents ?? 0}
           </div>
-          <div className="mt-1 text-[11px] text-slate-400">Human-approved recoveries</div>
         </div>
-
-        <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Hindsight Memories</span>
-            <Brain className="h-4 w-4 text-teal-400" />
+        <div className="px-4 py-3.5">
+          <div className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+            Stored Memories
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-100">
-            {status?.memory_count ?? 0}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-400">
-            {status?.hindsight_connected ? "Hindsight active" : "Local record mirror"}
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="font-mono text-xl font-semibold tabular-nums text-[#e8ecf1]">
+              {status?.memory_count ?? 0}
+            </span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+              {status?.hindsight_connected ? "hindsight" : "sqlite"}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Controlled Incident Simulation Triggers + Custom Incident */}
-      <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-5">
+      {/* Controlled Fault Simulation & Intake */}
+      <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">
-              Controlled Fault Simulation &amp; Incident Intake
+            <h2 className="text-sm font-semibold text-[#e8ecf1]">
+              Fault Simulation &amp; Incident Intake
             </h2>
-            <p className="text-xs text-slate-400">
-              Inject a realistic infrastructure failure into the simulation engine or log a custom incident to start the
-              7-agent investigation.
+            <p className="text-xs text-[var(--text-muted)]">
+              Inject a controlled simulator failure or file a custom incident to start the 7-agent pipeline.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowCustomForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[#e8ecf1] hover:bg-[var(--bg-hover)]"
             >
-              <Plus className="h-3.5 w-3.5 text-emerald-400" />
-              Custom Incident
+              <Plus className="h-3.5 w-3.5 text-[#d97724]" />
+              New Incident
             </button>
             <button
               type="button"
               onClick={onResetSimulation}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[#e8ecf1]"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Restore Healthy Sim
+              <RefreshCw className="h-3 w-3" />
+              Restore Healthy
             </button>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {errorMsg && (
+          <div className="rounded-[5px] border border-[var(--status-crit-border)] bg-[var(--status-crit-soft)] px-3 py-2 text-xs text-[#f59c9f]">
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {SCENARIOS.map((sc) => (
-            <div
+            <article
               key={sc.key}
-              className="flex flex-col justify-between rounded-lg border border-slate-800 bg-slate-950/70 p-3.5"
+              className="flex flex-col justify-between rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-100">{sc.title}</span>
-                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-                    {sc.badge}
-                  </span>
+                  <span className="text-xs font-semibold text-[#e8ecf1]">{sc.title}</span>
+                  <span className="font-mono text-[9px] text-[#d97724]">{sc.tag}</span>
                 </div>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">{sc.desc}</p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  {sc.desc}
+                </p>
               </div>
               <button
                 type="button"
                 disabled={busyScenario !== null}
                 onClick={() => handleScenario(sc.key)}
-                className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-md bg-emerald-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                className="mt-3 inline-flex h-7 items-center justify-center gap-1.5 rounded-[5px] border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] px-3 text-xs font-medium text-[#f3b67a] transition-colors hover:bg-[#d97724] hover:text-[#0d0f12] disabled:opacity-50"
               >
                 <Play className="h-3 w-3 fill-current" />
-                {busyScenario === sc.key ? "Investigating..." : "Trigger & Investigate"}
+                {busyScenario === sc.key ? "Investigating..." : "Trigger"}
               </button>
-            </div>
+            </article>
           ))}
         </div>
 
         {showCustomForm && (
-          <form onSubmit={handleCustomSubmit} className="mt-4 space-y-3 rounded-lg border border-slate-700 bg-slate-950 p-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <form
+            onSubmit={handleCustomSubmit}
+            className="space-y-3 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4"
+          >
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Incident title (e.g. Checkout API 504 errors)"
-                className="rounded-lg border border-slate-700 bg-[#0b1322] px-3 py-2 text-xs text-slate-100"
+                placeholder="Incident title"
+                className="h-8 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 text-xs text-[#e8ecf1] placeholder-[var(--text-muted)]"
               />
               <select
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-[#0b1322] px-3 py-2 text-xs text-slate-100"
+                className="h-8 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 text-xs text-[#e8ecf1]"
               >
                 <option value="critical">Critical</option>
                 <option value="high">High</option>
@@ -249,7 +250,7 @@ export function OverviewTab({
               <select
                 value={service}
                 onChange={(e) => setService(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-[#0b1322] px-3 py-2 text-xs text-slate-100"
+                className="h-8 rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 font-mono text-xs text-[#e8ecf1]"
               >
                 <option value="api-gateway">api-gateway</option>
                 <option value="postgres-primary">postgres-primary</option>
@@ -263,81 +264,77 @@ export function OverviewTab({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe symptoms, alerts, or user impact..."
-              className="w-full rounded-lg border border-slate-700 bg-[#0b1322] px-3 py-2 text-xs text-slate-100"
+              placeholder="Symptoms, error codes, or user impact..."
+              className="w-full rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 py-2 text-xs text-[#e8ecf1] placeholder-[var(--text-muted)]"
             />
             <textarea
               rows={2}
               value={logs}
               onChange={(e) => setLogs(e.target.value)}
               placeholder="Optional log snippet..."
-              className="w-full rounded-lg border border-slate-700 bg-[#0b1322] px-3 py-2 font-mono text-xs text-slate-100"
+              className="w-full rounded-[5px] border border-[var(--border-strong)] bg-[var(--bg-inset)] px-2.5 py-2 font-mono text-xs text-[#e8ecf1] placeholder-[var(--text-muted)]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowCustomForm(false)}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
+                className="rounded-[5px] border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={creating}
-                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                className="rounded-[5px] bg-[#d97724] px-3.5 py-1.5 text-xs font-semibold text-[#0d0f12] hover:bg-[#e58530] disabled:opacity-50"
               >
-                {creating ? "Starting..." : "Create & Run Agents"}
+                {creating ? "Starting..." : "Create & Investigate"}
               </button>
             </div>
           </form>
         )}
-      </div>
+      </section>
 
-      {/* Service Health + Live Telemetry */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-5 xl:col-span-5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-100">Simulated Service Health</h3>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
-                simulation?.overall_health === "outage"
-                  ? "bg-rose-500/20 text-rose-300"
-                  : simulation?.overall_health === "degraded"
-                    ? "bg-amber-500/20 text-amber-300"
-                    : "bg-emerald-500/20 text-emerald-300"
-              }`}
-            >
+      {/* Unframed Split: Service Health Matrix + Telemetry Chart */}
+      <section className="grid grid-cols-1 gap-6 border-t border-[var(--border-subtle)] pt-5 xl:grid-cols-12">
+        <div className="xl:col-span-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-[#e8ecf1]">Simulator Service Health</h3>
+            <span className={`font-mono text-[11px] font-medium uppercase ${healthColor}`}>
               {simulation?.overall_health || "healthy"}
             </span>
           </div>
 
-          <div className="mt-4 space-y-2.5">
+          <div className="divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             {simulation?.services.map((svc) => (
               <div
                 key={svc.id}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs"
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
                   {svc.kind === "database" ? (
-                    <Database className="h-4 w-4 text-teal-400" />
+                    <Database className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                   ) : (
-                    <Server className="h-4 w-4 text-slate-400" />
+                    <Server className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                   )}
-                  <div>
-                    <div className="text-xs font-medium text-slate-100">{svc.name}</div>
-                    <div className="font-mono text-[11px] text-slate-500">
-                      {svc.id} · {svc.latency_ms.toFixed(0)}ms · err {svc.error_rate.toFixed(1)}%
-                      {svc.kind === "database" ? ` · ${svc.db_connections}/${svc.db_max_connections} conn` : ""}
+                  <div className="min-w-0">
+                    <div className="truncate font-mono text-[11px] font-medium text-[#e8ecf1]">
+                      {svc.id}
+                    </div>
+                    <div className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      {svc.latency_ms.toFixed(0)}ms · err {svc.error_rate.toFixed(1)}%
+                      {svc.kind === "database"
+                        ? ` · ${svc.db_connections}/${svc.db_max_connections}`
+                        : ""}
                     </div>
                   </div>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                  className={`shrink-0 font-mono text-[10px] font-medium uppercase ${
                     svc.status === "outage"
-                      ? "bg-rose-500/20 text-rose-300"
+                      ? "text-[#f59c9f]"
                       : svc.status === "degraded"
-                        ? "bg-amber-500/20 text-amber-300"
-                        : "bg-emerald-500/20 text-emerald-300"
+                        ? "text-[#f3c75d]"
+                        : "text-[#6fd9aa]"
                   }`}
                 >
                   {svc.status}
@@ -347,28 +344,56 @@ export function OverviewTab({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-5 xl:col-span-7">
-          <div className="flex items-center justify-between">
+        <div className="xl:col-span-7">
+          <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-emerald-400" />
-              <h3 className="text-sm font-semibold text-slate-100">
-                Real-Time Simulation Telemetry (API Latency &amp; DB Connections)
+              <Activity className="h-3.5 w-3.5 text-[#d97724]" />
+              <h3 className="text-sm font-semibold text-[#e8ecf1]">
+                Telemetry — API Latency &amp; DB Connections
               </h3>
             </div>
+            <div className="flex items-center gap-3 font-mono text-[10px] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-1.5 w-3 rounded-[1px] bg-[#d97724]" /> Latency (ms)
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-1.5 w-3 rounded-[1px] bg-[#2eb67d]" /> DB Conn (/100)
+              </span>
+            </div>
           </div>
-          <div className="mt-4 h-64 w-full">
+
+          <div className="h-60 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={simulation?.metrics || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="timestamp" stroke="#64748b" fontSize={11} />
-                <YAxis yAxisId="left" stroke="#10b981" fontSize={11} />
-                <YAxis yAxisId="right" orientation="right" stroke="#14b8a6" domain={[0, 100]} fontSize={11} />
+                <CartesianGrid strokeDasharray="2 4" stroke="#242933" />
+                <XAxis
+                  dataKey="timestamp"
+                  stroke="#697282"
+                  fontSize={10}
+                  fontFamily="var(--font-jetbrains-mono), monospace"
+                />
+                <YAxis
+                  yAxisId="left"
+                  stroke="#d97724"
+                  fontSize={10}
+                  fontFamily="var(--font-jetbrains-mono), monospace"
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  stroke="#2eb67d"
+                  domain={[0, 100]}
+                  fontSize={10}
+                  fontFamily="var(--font-jetbrains-mono), monospace"
+                />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#0b1322",
-                    borderColor: "#1e293b",
-                    borderRadius: "8px",
-                    fontSize: "12px",
+                    backgroundColor: "#1a1e25",
+                    borderColor: "#343b48",
+                    borderRadius: "6px",
+                    fontSize: "11px",
+                    fontFamily: "var(--font-jetbrains-mono), monospace",
+                    color: "#e8ecf1",
                   }}
                 />
                 <Area
@@ -376,50 +401,26 @@ export function OverviewTab({
                   type="monotone"
                   dataKey="api_latency_ms"
                   name="API Latency (ms)"
-                  stroke="#f43f5e"
-                  fill="#f43f5e"
-                  fillOpacity={0.14}
+                  stroke="#d97724"
+                  strokeWidth={1.75}
+                  fill="#d97724"
+                  fillOpacity={0.12}
                 />
                 <Area
                   yAxisId="right"
                   type="monotone"
                   dataKey="db_connections"
                   name="DB Connections (/100)"
-                  stroke="#10b981"
-                  fill="#10b981"
-                  fillOpacity={0.2}
+                  stroke="#2eb67d"
+                  strokeWidth={1.75}
+                  fill="#2eb67d"
+                  fillOpacity={0.12}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
-      </div>
-
-      {/* Recent Incidents */}
-      {incidents.length > 0 && (
-        <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-5">
-          <h3 className="text-sm font-semibold text-slate-100">Recent Incidents</h3>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {incidents.slice(0, 6).map((inc) => (
-              <button
-                key={inc.id}
-                type="button"
-                onClick={() => onSelectIncident(inc.id)}
-                className="rounded-lg border border-slate-800 bg-slate-950/60 p-3.5 text-left transition hover:border-emerald-500/50"
-              >
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-mono text-teal-400">{inc.id}</span>
-                  <span className="uppercase text-slate-400">{inc.status.replace("_", " ")}</span>
-                </div>
-                <div className="mt-1 text-xs font-semibold text-slate-100 line-clamp-1">{inc.title}</div>
-                <div className="mt-1 text-[11px] text-slate-400 line-clamp-1">
-                  {inc.hypotheses[0]?.title || inc.description}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      </section>
     </div>
   );
 }

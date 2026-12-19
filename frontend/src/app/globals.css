@@ -1,13 +1,65 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
   color-scheme: dark;
-  --bg-canvas: #040711;
-  --bg-panel: #090f1e;
-  --bg-elevated: #0f182d;
-  --border-subtle: #1b2842;
-  --scrollbar-track: #070c17;
-  --scrollbar-thumb: #273959;
+
+  /* Seismic Instrument Console — Matte Graphite Surfaces */
+  --bg-canvas: #0d0f12;
+  --bg-surface: #13161b;
+  --bg-elevated: #1a1e25;
+  --bg-inset: #0a0c0f;
+  --bg-hover: #1f242d;
+
+  /* Hairline Borders */
+  --border-subtle: #242933;
+  --border-strong: #343b48;
+  --border-focus: #d97724;
+
+  /* Text Hierarchy */
+  --text-primary: #e8ecf1;
+  --text-secondary: #9ba3b0;
+  --text-muted: #697282;
+
+  /* Brand & Semantic Operational Accents */
+  --accent-amber: #d97724;
+  --accent-amber-hover: #e58530;
+  --accent-amber-soft: rgba(217, 119, 36, 0.12);
+  --accent-amber-border: rgba(217, 119, 36, 0.4);
+
+  --status-ok: #2eb67d;
+  --status-ok-soft: rgba(46, 182, 125, 0.1);
+  --status-ok-border: rgba(46, 182, 125, 0.35);
+
+  --status-warn: #e5a00d;
+  --status-warn-soft: rgba(229, 160, 13, 0.1);
+  --status-warn-border: rgba(229, 160, 13, 0.35);
+
+  --status-crit: #e5484d;
+  --status-crit-soft: rgba(229, 72, 77, 0.12);
+  --status-crit-border: rgba(229, 72, 77, 0.38);
+
+  --status-info: #4a9eff;
+  --status-info-soft: rgba(74, 158, 255, 0.1);
+  --status-info-border: rgba(74, 158, 255, 0.35);
+
+  --status-memory: #94a3b8;
+  --status-memory-accent: #7da6d8;
+  --status-memory-soft: rgba(125, 166, 216, 0.1);
+  --status-memory-border: rgba(125, 166, 216, 0.35);
+
+  /* Geometry */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Scrollbars */
+  --scrollbar-track: #0d0f12;
+  --scrollbar-thumb: #2b313d;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
@@ -16,43 +68,54 @@
     scrollbar-width: auto;
   }
   *::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
   *::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }
   *::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 6px;
+    border-radius: 4px;
   }
 }
 
 html,
 body {
   background-color: var(--bg-canvas);
-  color: #e2e8f0;
+  color: var(--text-primary);
+  font-family: var(--font-ibm-plex-sans), "IBM Plex Sans", sans-serif;
+  letter-spacing: 0;
   min-height: 100%;
 }
 
-.cyber-grid-bg {
+/* Subtle architectural calibration grid — zero glowing blobs */
+.console-canvas {
+  background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(37, 99, 235, 0.14), transparent 36%),
-    radial-gradient(circle at 82% 16%, rgba(147, 51, 234, 0.12), transparent 34%),
-    radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.08), transparent 40%),
-    linear-gradient(to right, rgba(30, 41, 59, 0.18) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 41, 59, 0.18) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+    linear-gradient(to right, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
-/* Native modal scroll containment per modern-web-guidance */
+/* Enforce zero letter-spacing across Tailwind tracking classes where needed */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus accessibility */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* Native modal scroll containment */
 dialog:modal {
   overscroll-behavior: contain;
 }
 
 dialog::backdrop {
-  background: rgba(3, 7, 15, 0.78);
-  backdrop-filter: blur(4px);
+  background: rgba(6, 8, 10, 0.8);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -61,6 +124,22 @@ dialog::backdrop {
   overflow: auto;
   max-inline-size: 100%;
   container-type: inline-size;
+}
+
+/* Staggered mount reveal — single restrained transition */
+@keyframes seismic-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal-stagger {
+  animation: seismic-reveal 260ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 @keyframes pulse-bar {
@@ -79,10 +158,35 @@ dialog::backdrop {
   transform-origin: center;
 }
 
+/* React Flow dark console overrides */
+.react-flow__controls {
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 6px !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+.react-flow__controls-button {
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+  fill: var(--text-secondary) !important;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--bg-hover) !important;
+  color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .voice-bar,
+  .reveal-stagger,
   .animate-pulse,
   .animate-spin {
     animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
   }
 }
